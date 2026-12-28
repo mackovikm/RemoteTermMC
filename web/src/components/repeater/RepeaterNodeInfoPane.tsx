@@ -21,7 +21,7 @@ export function NodeInfoPane({
   }, [data?.clock_utc, state.fetched_at]);
 
   return (
-    <RepeaterPane title={tr("Node Info")} state={state} onRefresh={onRefresh} disabled={disabled}>
+    <RepeaterPane paneId="nodeInfo" title={tr("Node Info")} state={state} onRefresh={onRefresh} disabled={disabled}>
       {!data ? (
         <NotFetched />
       ) : (

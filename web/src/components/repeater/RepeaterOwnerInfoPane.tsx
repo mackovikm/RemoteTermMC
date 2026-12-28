@@ -23,7 +23,7 @@ export function OwnerInfoPane({
   disabled?: boolean;
 }) {
   return (
-    <RepeaterPane title={tr("Owner Info")} state={state} onRefresh={onRefresh} disabled={disabled}>
+    <RepeaterPane paneId="owner" title={tr("Owner Info")} state={state} onRefresh={onRefresh} disabled={disabled}>
       {!data ? (
         <NotFetched />
       ) : (

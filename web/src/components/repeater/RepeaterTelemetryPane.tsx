@@ -39,7 +39,7 @@ export function TelemetryPane({
   const txPerMin = data ? formatPerMinute(data.packets_sent, data.uptime_seconds) : null;
 
   return (
-    <RepeaterPane title={tr("Telemetry")} state={state} onRefresh={onRefresh} disabled={disabled}>
+    <RepeaterPane paneId="telemetry" title={tr("Telemetry")} state={state} onRefresh={onRefresh} disabled={disabled}>
       {!data ? (
         <NotFetched />
       ) : (

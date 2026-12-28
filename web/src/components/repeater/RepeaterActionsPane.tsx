@@ -1,3 +1,5 @@
+import { cn } from '@/lib/utils';
+import { CollapseButton, ZoomButton, usePaneFrame, zoomedPaneClass } from './paneFrame';
 import { useState, useCallback, useEffect } from 'react';
 import { Button } from '../ui/button';
 import { tr } from '../../i18n';
@@ -33,12 +35,19 @@ export function ActionsPane({
     return () => clearTimeout(timer);
   }, [confirmReboot]);
 
+  const frame = usePaneFrame('actions');
+
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
-      <div className="px-3 py-2 bg-muted/50 border-b border-border">
-        <h3 className="text-sm font-medium">{tr("Actions")}</h3>
+    <div
+      data-pane-open={frame.open}
+      className={cn('border border-border rounded-lg overflow-hidden', frame.zoomed && zoomedPaneClass)}
+    >
+      <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 border-b border-border">
+        <CollapseButton frame={frame} title={tr("Actions")} />
+        <h3 className="flex-1 text-sm font-medium">{tr("Actions")}</h3>
+        <ZoomButton frame={frame} title={tr("Actions")} />
       </div>
-      <div className="p-3 flex flex-wrap gap-2">
+      <div className={cn('p-3 flex-wrap gap-2', frame.open ? 'flex' : 'hidden')}>
         <Button variant="outline" size="sm" onClick={onSendZeroHopAdvert} disabled={consoleLoading}>{tr("Zero Hop Advert")}</Button>
         <Button
           variant="destructive"

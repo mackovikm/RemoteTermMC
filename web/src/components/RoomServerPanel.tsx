@@ -16,7 +16,7 @@ import type {
 import { TelemetryPane } from './repeater/RepeaterTelemetryPane';
 import { AclPane } from './repeater/RepeaterAclPane';
 import { LppTelemetryPane } from './repeater/RepeaterLppTelemetryPane';
-import { ConsolePane } from './repeater/RepeaterConsolePane';
+import { ConsoleWorkspace } from './repeater/ConsoleWorkspace';
 import { RepeaterLogin } from './RepeaterLogin';
 import { useRememberedServerPassword } from '../hooks/useRememberedServerPassword';
 import {
@@ -27,6 +27,7 @@ import {
 import { tr } from '../i18n';
 
 interface RoomServerPanelProps {
+  contacts?: Contact[];
   contact: Contact;
   /** received_at (epoch seconds) of the newest incoming post in this room. */
   lastPostAt?: number;
@@ -165,7 +166,7 @@ export function resetRoomCacheForTests() {
   lastKeepaliveInTab.clear();
 }
 
-export function RoomServerPanel({
+export function RoomServerPanel({ contacts = [],
   contact,
   lastPostAt = 0,
   keepaliveMinutes = 0,
@@ -596,7 +597,10 @@ export function RoomServerPanel({
                   refreshPane('lppTelemetry', () => api.roomLppTelemetry(contact.public_key))
                 }
               />
-              <ConsolePane
+              <ConsoleWorkspace
+                stacked
+                contacts={contacts}
+                publicKey={contact.public_key}
                 history={consoleHistory}
                 loading={consoleLoading}
                 onSend={handleConsoleCommand}

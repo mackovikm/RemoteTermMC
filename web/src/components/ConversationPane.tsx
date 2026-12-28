@@ -383,6 +383,7 @@ export function ConversationPane({
       {activeContactIsRoom && activeContact && (
         <Suspense fallback={null}>
           <RoomServerPanel
+            contacts={contacts}
             // Prefixed: MessageList below is a sibling keyed on the same id.
             key={`room-${activeContact.public_key}`}
             contact={activeContact}

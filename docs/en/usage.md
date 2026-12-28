@@ -52,6 +52,27 @@ Click a repeater and log in with its password (15 characters at most) or as a gu
 
 At the bottom is a console for text commands. Some panels need an admin login. **Commands that change settings take effect immediately.** Requests travel over the air, so they take seconds to tens of seconds and only one runs at a time.
 
+### Screen layout
+
+- The arrow in a block header **collapses** or expands it; the browser remembers the choice. When every block in one column is collapsed, the other column gets wider.
+- The corner-arrows icon **enlarges** a block to the whole window; the same icon or Esc restores it.
+- Drag the lower right corner to resize the neighbour map, the command catalog and Traffic.
+
+### Neighbours
+
+Neighbours the radio does not know are looked up in the imported list and on the MeshCore map. Those found get a name, a distance and a labelled point on the small map. **Add** saves one node to contacts, **Add all found to contacts** saves them all. **Search the map for unknown nodes** downloads the list again. A node that is not listed or has no position is not on the map.
+
+### Console, command catalog and path test
+
+- **Command catalog** beside the console: commands by group with a filter; click one to put it on the input line, then add parameters.
+- `?` after a command (or `?` alone) prints help and sends nothing. **Tab** completes a partly typed command.
+- Commands that can switch off the node or change it drastically (such as `reboot`, `erase`) ask for confirmation.
+- **Path test**: pick the first repeater within reach and the tested neighbour, then run the trace A → neighbour → A. The result shows SNR for every hop. A custom route of hashes can be typed too. The same test is in the **Trace** tool under **Path test**.
+
+### Traffic
+
+Packets your radio is hearing now (newest first): time, type, routing, SNR, RSSI and the path with names. ★ marks a packet that went through the open repeater. Untick **record** to freeze the list, **hide adverts** filters them out, **Clear** empties it.
+
 ## Room servers
 
 A room server is a bulletin board on the mesh: it stores posts and pushes them to logged-in members. Rooms are listed in the **Room servers** section of the sidebar.

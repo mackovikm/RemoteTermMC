@@ -1,3 +1,4 @@
+import { CollapseButton, ZoomButton, usePaneFrame, zoomedPaneClass } from './paneFrame';
 import { useState, useMemo, useEffect } from 'react';
 import {
   AreaChart,
@@ -555,10 +556,16 @@ export function TelemetryHistoryPane({
     });
   }, [slotsFull, trackedTelemetryRepeaters, contacts]);
 
+  const frame = usePaneFrame('history');
+
   return (
-    <div className="border border-border rounded-lg overflow-hidden">
+    <div
+      data-pane-open={frame.open}
+      className={cn('border border-border rounded-lg overflow-hidden', frame.zoomed && zoomedPaneClass)}
+    >
       <div className="flex items-center justify-between px-3 py-2 bg-muted/50 border-b border-border">
-        <div className="flex items-center gap-2">
+        <div className="mr-auto flex items-center gap-2">
+          <CollapseButton frame={frame} title={tr("Telemetry History")} />
           <h3 className="text-sm font-medium">{tr("Telemetry History")}</h3>
           {entries.length > 0 && (
             <span className="text-[0.625rem] text-muted-foreground">{entries.length}{" "}{tr("samples")}</span>
@@ -573,8 +580,9 @@ export function TelemetryHistoryPane({
           >
             <Download className="h-3.5 w-3.5 mr-1.5" aria-hidden="true" />{tr("Download CSV")}</Button>
         )}
+        <ZoomButton frame={frame} title={tr("Telemetry History")} />
       </div>
-      <div className="p-3">
+      <div className={cn('p-3', !frame.open && 'hidden')}>
         {/* Explanation + tracking toggle */}
         <div className="mb-3 space-y-3">
           <p className="text-xs text-muted-foreground leading-relaxed">{tr("Any time repeater telemetry is fetched, the metrics are stored for 30 days (or 1,000 samples, whichever comes first). This telemetry is stored on normal interactive fetches via the repeater pane, API calls to the endpoint (")}<code className="text-[0.6875rem]">POST /api/contacts/&lt;key&gt;/repeater/status</code>{tr("), or when the repeater is opted into interval telemetry polling, in which case the repeater will be polled for metrics automatically. Fetch frequency can be configured in")}{' '}

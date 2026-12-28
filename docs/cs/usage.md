@@ -52,6 +52,27 @@ Klikněte na repeater a přihlaste se heslem (nejvýše 15 znaků), nebo jako ho
 
 Dole je konzole pro textové příkazy. Část panelů vyžaduje přihlášení správce. **Příkazy, které mění nastavení, se provedou hned.** Dotazy jdou přes éter, proto trvají jednotky až desítky sekund a běží vždy jen jeden.
 
+### Rozložení obrazovky
+
+- Šipka v záhlaví blok **sbalí** nebo rozbalí; volba se v prohlížeči pamatuje. Když sbalíte všechny bloky v jednom sloupci, druhý sloupec se rozšíří.
+- Ikona se šipkami do rohů blok **zvětší** na celé okno; zpět stejnou ikonou nebo klávesou Esc.
+- Mapu sousedů, katalog povelů a Provoz lze roztáhnout tažením za pravý dolní roh.
+
+### Sousedé
+
+Sousedy, které rádio nezná, aplikace dohledá v importovaném seznamu a na mapě MeshCore. Nalezené dostanou jméno, vzdálenost a bod na mapce s popiskem. **Přidat** uloží jeden uzel do kontaktů, **Přidat nalezené do kontaktů** všechny. **Dohledat neznámé uzly na mapě** stáhne seznam znovu. Uzel, který v seznamu není nebo nemá polohu, na mapce nebude.
+
+### Konzole, katalog povelů a test cesty
+
+- **Katalog povelů** vedle konzole: povely po skupinách s filtrem; kliknutím povel vložíte do řádku a doplníte parametry.
+- `?` za povelem (nebo samotné `?`) vypíše nápovědu a nic neodešle. Klávesa **Tab** doplní rozepsaný povel.
+- Povely, které mohou uzel vypnout nebo změnit jeho nastavení zásadním způsobem (například `reboot`, `erase`), je nutné potvrdit.
+- **Test cesty**: vyberte 1. repeater v dosahu a testovaného souseda a spusťte trace A → soused → A. Výsledek ukáže SNR na každém skoku. Lze zadat i vlastní trasu z hashů. Stejný test je v nástroji **Trace** pod tlačítkem **Test cesty**.
+
+### Provoz
+
+Pakety, které právě slyší vaše rádio (nejnovější nahoře): čas, typ, směrování, SNR, RSSI a cesta se jmény. ★ označuje paket, který šel přes otevřený repeater. **záznam** lze vypnout (výpis se zastaví), **skrýt adverty** je odfiltruje, **Vymazat** výpis vyprázdní.
+
 ## Room servery
 
 Room server je „nástěnka“ v síti: příspěvky si ukládá a posílá je přihlášeným členům. V levém panelu jsou v sekci **Room servers**.

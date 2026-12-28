@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { MapContainer, TileLayer, CircleMarker, Popup, Polyline, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, CircleMarker, Popup, Tooltip, Polyline, useMap } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { tr } from '../i18n';
 
@@ -46,7 +46,7 @@ export function NeighborsMiniMap({ neighbors, radioLat, radioLon, radioName }: P
 
   return (
     <div
-      className="min-h-48 flex-1 rounded border border-border overflow-hidden"
+      className="h-80 min-h-48 grow resize-y rounded border border-border overflow-hidden"
       role="img"
       aria-label={tr("Map showing repeater neighbor locations")}
     >
@@ -112,6 +112,9 @@ export function NeighborsMiniMap({ neighbors, radioLat, radioLon, radioName }: P
             <Popup>
               <span className="text-sm">{n.name || n.pubkey_prefix}</span>
             </Popup>
+            <Tooltip permanent direction="right" offset={[6, 0]}>
+              {n.name || n.pubkey_prefix}
+            </Tooltip>
           </CircleMarker>
         ))}
       </MapContainer>

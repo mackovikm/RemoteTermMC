@@ -1,3 +1,4 @@
+import { PathTest } from './PathTest';
 import { subscribeTraceRequest, takeTraceRequest } from '../utils/traceRequest';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
@@ -247,6 +248,7 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<RadioTraceResponse | null>(null);
   const [customDialogOpen, setCustomDialogOpen] = useState(false);
+  const [pathTestOpen, setPathTestOpen] = useState(false);
   const [customHopBytesDraft, setCustomHopBytesDraft] = useState<CustomHopBytes>(1);
   const [customHopHexDraft, setCustomHopHexDraft] = useState('');
   const [customHopError, setCustomHopError] = useState<string | null>(null);
@@ -566,6 +568,15 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
       <div className="shrink-0 border-b border-border px-4 py-3">
         <h2 className="text-base font-semibold">{tr("Trace")}</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">{tr("Build a repeater loop and trace it back to the local radio. The selectable hop list only includes known full-key repeaters, but you can also add custom repeater prefixes.")}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="mt-2"
+          onClick={() => setPathTestOpen(true)}
+        >
+          {tr("Path test")}
+        </Button>
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-4 lg:min-h-0 lg:flex-row lg:overflow-hidden">
@@ -916,6 +927,16 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
           ) : null}
         </section>
       </div>
+
+      <Dialog open={pathTestOpen} onOpenChange={setPathTestOpen}>
+        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{tr("Path test")}</DialogTitle>
+            <DialogDescription>{tr("Two-way link test between a repeater and its neighbour.")}</DialogDescription>
+          </DialogHeader>
+          <PathTest contacts={contacts} onRunTrace={onRunTracePath} />
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={customDialogOpen} onOpenChange={setCustomDialogOpen}>
         <DialogContent className="sm:max-w-[440px]">

@@ -21,7 +21,7 @@ export function RegionsPane({
       : 'Region hierarchy and flood permissions';
 
   return (
-    <RepeaterPane
+    <RepeaterPane paneId="regions"
       title={tr("Regions")}
       state={state}
       onRefresh={onRefresh}

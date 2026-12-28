@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { CircleMarker, Popup, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { toast } from './ui/sonner';
+import { addToContacts } from '../utils/addRepeater';
 import { tr } from '../i18n';
 
 export interface WebRepeater {
@@ -29,25 +30,6 @@ export function useWebRepeaters(enabled: boolean): WebRepeater[] | null {
     };
   }, [enabled]);
   return enabled ? list : null;
-}
-
-async function addToContacts(repeater: WebRepeater) {
-  try {
-    const response = await fetch('./api/web-repeaters/add', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ public_key: repeater.public_key }),
-    });
-    if (!response.ok) {
-      const body = (await response.json().catch(() => null)) as { detail?: string } | null;
-      throw new Error(body?.detail ?? `HTTP ${response.status}`);
-    }
-    toast.success(tr('{name} saved to contacts', { name: repeater.name }));
-  } catch (error) {
-    toast.error(tr('Saving to contacts failed'), {
-      description: error instanceof Error ? error.message : String(error),
-    });
-  }
 }
 
 export function WebRepeaterLayer({
@@ -103,7 +85,7 @@ export function WebRepeaterLayer({
               <button
                 type="button"
                 className="mt-2 p-0 bg-transparent border-0 text-primary underline cursor-pointer"
-                onClick={() => void addToContacts(repeater)}
+                onClick={() => void addToContacts(repeater.public_key, repeater.name)}
               >
                 {tr('Add to contacts')}
               </button>

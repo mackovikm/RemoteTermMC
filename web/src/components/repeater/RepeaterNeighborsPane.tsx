@@ -11,6 +11,10 @@ import type {
   RepeaterNodeInfoResponse,
 } from '../../types';
 import { tr } from '../../i18n';
+import { toast } from '../ui/sonner';
+import { Button } from '../ui/button';
+import { lookupRepeater, resetRepeaterCache, useRepeaterVersion } from '../../utils/webRepeaters';
+import { addToContacts } from '../../utils/addRepeater';
 
 const NeighborsMiniMap = lazy(() =>
   import('../NeighborsMiniMap').then((m) => ({ default: m.NeighborsMiniMap }))
@@ -18,6 +22,15 @@ const NeighborsMiniMap = lazy(() =>
 
 type SortField = 'name' | 'snr' | 'distance' | 'last_heard';
 type SortDir = 'asc' | 'desc';
+
+type EnrichedNeighbor = NeighborInfo & {
+  distance: string | null;
+  distanceKm: number | null;
+  /** Full key of the one match from the list, for saving to contacts */
+  foundKey: string | null;
+  known: boolean;
+  matches: number;
+};
 
 // Direction applied when a column is first selected. Name reads naturally A→Z
 // and nearest-first/most-recent-first are the intuitive starting points; SNR
@@ -81,6 +94,9 @@ export function NeighborsPane({
   repeaterName: string | null;
 }) {
   const { distanceUnit } = useDistanceUnit();
+  // Neighbours the radio does not know are looked up in the imported list / MeshCore map
+  const repeaterVersion = useRepeaterVersion();
+  const [searching, setSearching] = useState(false);
   const advertLat = repeaterContact?.lat ?? null;
   const advertLon = repeaterContact?.lon ?? null;
 
@@ -137,21 +153,28 @@ export function NeighborsPane({
     if (!data) {
       return {
         neighborsWithCoords: [] as Array<NeighborInfo & { lat: number | null; lon: number | null }>,
-        enriched: [] as Array<
-          NeighborInfo & { distance: string | null; distanceKm: number | null }
-        >,
+        enriched: [] as EnrichedNeighbor[],
         hasDistances: false,
       };
     }
 
     const withCoords: Array<NeighborInfo & { lat: number | null; lon: number | null }> = [];
-    const list: Array<NeighborInfo & { distance: string | null; distanceKm: number | null }> = [];
+    const list: EnrichedNeighbor[] = [];
     let anyDist = false;
 
     for (const n of data.neighbors) {
       const contact = contacts.find((c) => c.public_key.startsWith(n.pubkey_prefix));
-      const nLat = contact?.lat ?? null;
-      const nLon = contact?.lon ?? null;
+      const matches = contact ? [] : lookupRepeater(n.pubkey_prefix);
+      const found = matches.length === 1 ? matches[0] : null;
+      const nLat = contact?.lat ?? found?.lat ?? null;
+      const nLon = contact?.lon ?? found?.lon ?? null;
+      const shown = {
+        ...n,
+        name: contact?.name ?? n.name ?? found?.plainName ?? null,
+        foundKey: found?.public_key ?? null,
+        known: Boolean(contact),
+        matches: matches.length,
+      };
 
       let dist: string | null = null;
       let distKm: number | null = null;
@@ -163,10 +186,10 @@ export function NeighborsPane({
           anyDist = true;
         }
       }
-      list.push({ ...n, distance: dist, distanceKm: distKm });
+      list.push({ ...shown, distance: dist, distanceKm: distKm });
 
       if (isValidLocation(nLat, nLon)) {
-        withCoords.push({ ...n, lat: nLat, lon: nLon });
+        withCoords.push({ ...shown, lat: nLat, lon: nLon });
       }
     }
 
@@ -175,7 +198,16 @@ export function NeighborsPane({
       enriched: list,
       hasDistances: anyDist,
     };
-  }, [contacts, data, distanceUnit, hasValidRepeaterGps, positionSource.lat, positionSource.lon]);
+    // repeaterVersion: recompute when the lookup answers
+  }, [
+    contacts,
+    data,
+    distanceUnit,
+    hasValidRepeaterGps,
+    positionSource.lat,
+    positionSource.lon,
+    repeaterVersion,
+  ]);
 
   const sorted = useMemo(() => {
     const dir = sortDir === 'asc' ? 1 : -1;
@@ -202,8 +234,38 @@ export function NeighborsPane({
     });
   }, [enriched, sortField, sortDir]);
 
+  const unresolved = enriched.filter((n) => !n.known && n.matches === 0).length;
+  const addable = enriched.filter((n) => !n.known && n.foundKey);
+
+  const searchWeb = async () => {
+    setSearching(true);
+    try {
+      const response = await fetch('./api/web-repeaters/download', { method: 'POST' });
+      if (!response.ok) {
+        const body = (await response.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(body?.detail ?? `HTTP ${response.status}`);
+      }
+      resetRepeaterCache();
+      toast.success(tr('The list of repeaters was downloaded'));
+    } catch (error) {
+      toast.error(tr('Downloading the list failed'), {
+        description: error instanceof Error ? error.message : String(error),
+      });
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  const addAll = async () => {
+    setSearching(true);
+    for (const n of addable) {
+      if (!(await addToContacts(n.foundKey!, n.name ?? n.pubkey_prefix))) break;
+    }
+    setSearching(false);
+  };
+
   return (
-    <RepeaterPane
+    <RepeaterPane paneId="neighbors"
       title={
         !data
           ? tr("Neighbors")
@@ -261,6 +323,7 @@ export function NeighborsPane({
                     onSort={handleSort}
                     className="text-right"
                   />
+                  <th className="pb-1" />
                 </tr>
               </thead>
               <tbody>
@@ -287,12 +350,43 @@ export function NeighborsPane({
                       )}
                       <td className="py-1 text-right text-muted-foreground">
                         {formatDuration(n.last_heard_seconds)}{" "}{tr("ago")}</td>
+                      <td className="py-1 pl-2 text-right">
+                        {!n.known && n.foundKey && (
+                          <button
+                            type="button"
+                            className="text-xs text-primary hover:underline"
+                            disabled={searching}
+                            onClick={() => addToContacts(n.foundKey!, n.name ?? n.pubkey_prefix)}
+                          >
+                            {tr('Add')}
+                          </button>
+                        )}
+                        {!n.known && n.matches > 1 && (
+                          <span className="text-xs text-muted-foreground">
+                            {tr('{count} matches', { count: n.matches })}
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          {(unresolved > 0 || addable.length > 0) && (
+            <div className="flex shrink-0 flex-wrap gap-2">
+              {unresolved > 0 && (
+                <Button type="button" variant="outline" size="sm" disabled={searching} onClick={searchWeb}>
+                  {tr('Search the map for unknown nodes ({count})', { count: unresolved })}
+                </Button>
+              )}
+              {addable.length > 0 && (
+                <Button type="button" variant="outline" size="sm" disabled={searching} onClick={addAll}>
+                  {tr('Add all found to contacts ({count})', { count: addable.length })}
+                </Button>
+              )}
+            </div>
+          )}
           {hasValidRepeaterGps && (neighborsWithCoords.length > 0 || hasValidRepeaterGps) ? (
             <Suspense
               fallback={

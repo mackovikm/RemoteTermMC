@@ -23,7 +23,8 @@ import { LppTelemetryPane } from './repeater/RepeaterLppTelemetryPane';
 import { OwnerInfoPane } from './repeater/RepeaterOwnerInfoPane';
 import { RegionsPane } from './repeater/RepeaterRegionsPane';
 import { ActionsPane } from './repeater/RepeaterActionsPane';
-import { ConsolePane } from './repeater/RepeaterConsolePane';
+import { TrafficPane } from './repeater/TrafficPane';
+import { ConsoleWorkspace } from './repeater/ConsoleWorkspace';
 import { TelemetryHistoryPane } from './repeater/RepeaterTelemetryHistoryPane';
 import { ContactPathDiscoveryModal } from './ContactPathDiscoveryModal';
 import { tr } from '../i18n';
@@ -339,8 +340,8 @@ export function RepeaterDashboard({
               blankRetryLabel="Retry Existing-Access Login"
             />
             {/* Top row: Telemetry + Radio Settings | Node Info + Neighbors */}
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 md:items-stretch">
-              <div className="flex flex-col gap-4">
+            <div className="pane-grid grid grid-cols-1 gap-4 md:grid-cols-2 md:items-stretch">
+              <div className="pane-col flex flex-col gap-4">
                 <NodeInfoPane
                   data={paneData.nodeInfo}
                   state={paneStates.nodeInfo}
@@ -369,7 +370,7 @@ export function RepeaterDashboard({
                   disabled={anyLoading}
                 />
               </div>
-              <div className="flex min-h-0 flex-col gap-4">
+              <div className="pane-col flex min-h-0 flex-col gap-4">
                 <NeighborsPane
                   data={paneData.neighbors}
                   state={paneStates.neighbors}
@@ -385,8 +386,8 @@ export function RepeaterDashboard({
             </div>
 
             {/* Remaining panes: ACL + Regions | Owner Info + Actions */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="flex flex-col gap-4">
+            <div className="pane-grid grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="pane-col flex flex-col gap-4">
                 <AclPane
                   data={paneData.acl}
                   state={paneStates.acl}
@@ -400,7 +401,7 @@ export function RepeaterDashboard({
                   disabled={anyLoading}
                 />
               </div>
-              <div className="flex flex-col gap-4">
+              <div className="pane-col flex flex-col gap-4">
                 <OwnerInfoPane
                   data={paneData.ownerInfo}
                   state={paneStates.ownerInfo}
@@ -417,12 +418,16 @@ export function RepeaterDashboard({
               </div>
             </div>
 
-            {/* Console — full width */}
-            <ConsolePane
+            {/* Console with the command catalog and path test beside it */}
+            <ConsoleWorkspace
+              contacts={contacts}
+              publicKey={conversation.id}
               history={consoleHistory}
               loading={consoleLoading}
               onSend={sendConsoleCommand}
             />
+
+            <TrafficPane contacts={contacts} repeaterKey={conversation.id} />
 
             {/* Telemetry history chart — full width, below console */}
             <TelemetryHistoryPane

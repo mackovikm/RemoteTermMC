@@ -30,7 +30,7 @@ export function LppTelemetryPane({
   }, [data]);
 
   return (
-    <RepeaterPane title={tr("LPP Sensors")} state={state} onRefresh={onRefresh} disabled={disabled}>
+    <RepeaterPane paneId="lpp" title={tr("LPP Sensors")} state={state} onRefresh={onRefresh} disabled={disabled}>
       {!data ? (
         <NotFetched />
       ) : data.sensors.length === 0 ? (

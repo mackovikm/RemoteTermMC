@@ -22,7 +22,7 @@ export function AclPane({
   };
 
   return (
-    <RepeaterPane title={tr("ACL")} state={state} onRefresh={onRefresh} disabled={disabled}>
+    <RepeaterPane paneId="acl" title={tr("ACL")} state={state} onRefresh={onRefresh} disabled={disabled}>
       {!data ? (
         <NotFetched />
       ) : data.acl.length === 0 ? (

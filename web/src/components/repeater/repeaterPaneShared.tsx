@@ -1,3 +1,4 @@
+import { CollapseButton, ZoomButton, usePaneFrame, zoomedPaneClass } from './paneFrame';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import type { LppSensor, PaneState } from '../../types';
@@ -117,6 +118,7 @@ function formatFetchedTime(fetchedAt: number): string {
 // --- Generic Pane Wrapper ---
 
 export function RepeaterPane({
+  paneId,
   title,
   headerNote,
   state,
@@ -126,6 +128,8 @@ export function RepeaterPane({
   className,
   contentClassName,
 }: {
+  /** Stable identifier for remembering the collapsed state */
+  paneId: string;
   title: string;
   headerNote?: ReactNode;
   state: PaneState;
@@ -136,11 +140,20 @@ export function RepeaterPane({
   contentClassName?: string;
 }) {
   const fetchedAt = state.fetched_at ?? null;
+  const frame = usePaneFrame(paneId);
 
   return (
-    <div className={cn('border border-border rounded-lg overflow-hidden', className)}>
+    <div
+      data-pane-open={frame.open}
+      className={cn(
+        'border border-border rounded-lg overflow-hidden',
+        frame.open && className,
+        frame.zoomed && zoomedPaneClass
+      )}
+    >
       <div className="flex items-center justify-between px-3 py-2 bg-muted/50 border-b border-border">
-        <div className="min-w-0">
+        <CollapseButton frame={frame} title={title} />
+        <div className="ml-1 min-w-0 flex-1">
           <h3 className="text-sm font-medium">{title}</h3>
           {headerNote && <p className="text-[0.6875rem] text-muted-foreground">{headerNote}</p>}
           {fetchedAt && (
@@ -151,6 +164,7 @@ export function RepeaterPane({
             </p>
           )}
         </div>
+        <ZoomButton frame={frame} title={title} />
         {onRefresh && (
           <button
             type="button"
@@ -179,7 +193,7 @@ export function RepeaterPane({
           {state.error}
         </div>
       )}
-      <div className={cn('p-3', contentClassName)}>
+      <div className={cn('p-3', contentClassName, frame.zoomed && 'flex-1', !frame.open && 'hidden')}>
         {state.loading ? (
           <p className="text-sm text-muted-foreground italic">{tr("Fetching")}{state.attempt > 1 ? tr(" (attempt {attempt}/{v})", { attempt: state.attempt, v: 3 }) : ''}...
           </p>

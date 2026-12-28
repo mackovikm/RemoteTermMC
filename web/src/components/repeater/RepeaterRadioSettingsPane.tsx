@@ -63,7 +63,7 @@ export function RadioSettingsPane({
   const formattedRadio = formatRadioTuple(data?.radio ?? null);
 
   return (
-    <RepeaterPane title={tr("Radio Settings")} state={state} onRefresh={onRefresh} disabled={disabled}>
+    <RepeaterPane paneId="radio" title={tr("Radio Settings")} state={state} onRefresh={onRefresh} disabled={disabled}>
       {!data ? (
         <NotFetched />
       ) : (
