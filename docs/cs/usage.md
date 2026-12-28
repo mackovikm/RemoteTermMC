@@ -53,7 +53,19 @@ Dole je konzole pro textové příkazy. Část panelů vyžaduje přihlášení 
 - **Mapa uzlů** ukazuje kontakty s polohou; lze je omezit podle toho, kdy byly naposledy slyšeny. Mapové podklady potřebují internet v prohlížeči.
 - **Vyhledat uzly** na mapě (i v nastavení) hledá přímé sousedy po dobu 8 sekund.
 - **Tok paketů** ukazuje surové pakety se statistikou. Kliknutím otevřete rozbor paketu.
-- **Hledání zpráv** hledá zadaný text ve všech zprávách. Operátory `user:` a `channel:`, které rozhraní nabízí, tato verze serveru zatím neumí.
+- **Hledání zpráv** hledá zadaný text ve všech zprávách.
+
+### Operátory hledání
+
+| Příklad | Co najde |
+|---|---|
+| `user:Alice` | zprávy od Alice a přímou konverzaci s ní |
+| `user:"Jan Novak"` | jméno s mezerami patří do uvozovek |
+| `channel:Public` | zprávy v kanálu Public |
+| `user:a1b2` | podle začátku klíče (jen znaky 0–9 a a–f) |
+| `channel:Public user:Alice ahoj` | všechny podmínky zároveň |
+
+U hashtag kanálu pište i křížek (`channel:#test`). Více operátorů stejného druhu platí jako „nebo“. Velikost písmen se nerozlišuje, jen u písmen s diakritikou ano.
 
 ## Nastavení
 

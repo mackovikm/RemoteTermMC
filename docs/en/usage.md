@@ -53,7 +53,19 @@ At the bottom is a console for text commands. Some panels need an admin login. *
 - **Node Map** shows contacts that have a position; you can filter them by when they were last heard. Map tiles need internet access in the browser.
 - **Discover nodes** on the map (also in Settings) listens for direct neighbors for 8 seconds.
 - **Packet Feed** shows raw packets with statistics. Click a packet to analyze it.
-- **Message Search** looks for the text you type in all messages. The `user:` and `channel:` operators the interface mentions are not yet supported by this server.
+- **Message Search** looks for the text you type in all messages.
+
+### Search operators
+
+| Example | What it finds |
+|---|---|
+| `user:Alice` | messages from Alice and the direct conversation with her |
+| `user:"Jan Novak"` | quote names that contain spaces |
+| `channel:Public` | messages in the Public channel |
+| `user:a1b2` | by the start of a key (0–9 and a–f only) |
+| `channel:Public user:Alice hello` | all conditions at once |
+
+Type the hash for hashtag channels (`channel:#test`). Several operators of the same kind mean "or". Search ignores case, except for letters with diacritics.
 
 ## Settings
 

@@ -432,7 +432,7 @@ public static partial class Endpoints
         {
             var (sql, args) = Filter(type, conversation_key);
             var order = "received_at DESC, id DESC";
-            if (!string.IsNullOrWhiteSpace(q)) { sql += " AND instr(lower(text), lower(?)) > 0"; args.Add(q.Trim()); }
+            if (!string.IsNullOrWhiteSpace(q)) sql += SearchQuery.Apply(q.Trim(), args);
             if (mentions == true)
             {
                 if (string.IsNullOrEmpty(radio.Self?.Name)) return Enumerable.Empty<Json>();
