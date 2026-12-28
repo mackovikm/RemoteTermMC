@@ -67,6 +67,12 @@ Dole je konzole pro textové příkazy. Část panelů vyžaduje přihlášení 
 - Ikona se šipkami do rohů blok **zvětší** na celé okno; zpět stejnou ikonou nebo klávesou Esc.
 - Mapu sousedů, katalog povelů a Provoz lze roztáhnout tažením za pravý dolní roh.
 
+### Nastavení repeateru a akce
+
+**Nastavení repeateru** ukazuje informace (firmware, hardware, role, veřejný klíč, čas) a umožňuje měnit jméno, polohu, TX výkon, opakování paketů, intervaly advertů, max. počet hopů a parametry rádia. **Načíst vše ze zařízení** se repeateru zeptá postupně na každou hodnotu. Hodnoty, které už načetly jiné bloky, jsou předvyplněné. Každé pole se ukládá zvlášť tlačítkem **Nastavit**; změna rádia se potvrzuje a projeví se po restartu.
+
+**Akce**: adverty, nastavení hodin, restart, sousedé, statistiky (core, rádio, pakety), OTA, změna admin hesla a tovární reset. Odpovědi se zobrazí v konzoli. Tovární reset firmware přijímá jen přes sériový kabel, na dálku nemá účinek.
+
 ### Sousedé
 
 Sousedy, které rádio nezná, aplikace dohledá v importovaném seznamu a na mapě MeshCore. Nalezené dostanou jméno, vzdálenost a bod na mapce s popiskem. **Přidat** uloží jeden uzel do kontaktů, **Přidat nalezené do kontaktů** všechny. **Dohledat neznámé uzly na mapě** stáhne seznam znovu. Uzel, který v seznamu není nebo nemá polohu, na mapce nebude.

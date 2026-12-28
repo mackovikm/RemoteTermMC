@@ -67,6 +67,12 @@ At the bottom is a console for text commands. Some panels need an admin login. *
 - The corner-arrows icon **enlarges** a block to the whole window; the same icon or Esc restores it.
 - Drag the lower right corner to resize the neighbour map, the command catalog and Traffic.
 
+### Repeater settings and actions
+
+**Repeater settings** shows information (firmware, hardware, role, public key, clock) and changes the name, position, TX power, packet repeating, advert intervals, maximum flood hops and radio parameters. **Read everything from the device** asks the repeater for each value in turn. Values other blocks have already fetched are filled in. Each field is saved by its own **Set** button; a radio change asks for confirmation and applies after a restart.
+
+**Actions**: adverts, clock sync, reboot, neighbours, statistics (core, radio, packets), OTA, admin password change and factory reset. Answers show in the console. The firmware accepts a factory reset only over a serial cable, so it has no effect remotely.
+
 ### Neighbours
 
 Neighbours the radio does not know are looked up in the imported list and on the MeshCore map. Those found get a name, a distance and a labelled point on the small map. **Add** saves one node to contacts, **Add all found to contacts** saves them all. **Search the map for unknown nodes** downloads the list again. A node that is not listed or has no position is not on the map.

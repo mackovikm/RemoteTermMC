@@ -24,6 +24,7 @@ import { OwnerInfoPane } from './repeater/RepeaterOwnerInfoPane';
 import { RegionsPane } from './repeater/RepeaterRegionsPane';
 import { ActionsPane } from './repeater/RepeaterActionsPane';
 import { EventLogPane } from './repeater/EventLogPane';
+import { RepeaterSettingsPane } from './repeater/RepeaterSettingsPane';
 import { TrafficPane } from './repeater/TrafficPane';
 import { ConsoleWorkspace } from './repeater/ConsoleWorkspace';
 import { TelemetryHistoryPane } from './repeater/RepeaterTelemetryHistoryPane';
@@ -409,15 +410,26 @@ export function RepeaterDashboard({
                   onRefresh={() => refreshPane('ownerInfo')}
                   disabled={anyLoading}
                 />
-                <ActionsPane
-                  onSendZeroHopAdvert={sendZeroHopAdvert}
-                  onSendFloodAdvert={sendFloodAdvert}
-                  onSyncClock={syncClock}
-                  onReboot={rebootRepeater}
-                  consoleLoading={consoleLoading}
-                />
               </div>
             </div>
+
+            <RepeaterSettingsPane
+              key={conversation.id}
+              publicKey={conversation.id}
+              nodeInfo={paneData.nodeInfo}
+              radioSettings={paneData.radioSettings}
+              advertIntervals={paneData.advertIntervals}
+            />
+
+            <ActionsPane
+              onSendZeroHopAdvert={sendZeroHopAdvert}
+              onSendFloodAdvert={sendFloodAdvert}
+              onSyncClock={syncClock}
+              onReboot={rebootRepeater}
+              consoleLoading={consoleLoading}
+              onCommand={sendConsoleCommand}
+              publicKey={conversation.id}
+            />
 
             {/* Console with the command catalog and path test beside it */}
             <ConsoleWorkspace

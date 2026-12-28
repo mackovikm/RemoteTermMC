@@ -1,2 +1,0 @@
-import{$t as e,un as t}from"./index-B2xFIWf4.js";async function n(n,r){try{let i=await fetch(`./api/web-repeaters/add`,{method:`POST`,headers:{"Content-Type":`application/json`},body:JSON.stringify({public_key:n})});if(!i.ok){let e=await i.json().catch(()=>null);throw Error(e?.detail??`HTTP ${i.status}`)}return t.success(e(`{name} saved to contacts`,{name:r})),!0}catch(n){return t.error(e(`Saving to contacts failed`),{description:n instanceof Error?n.message:String(n)}),!1}}export{n as t};
-//# sourceMappingURL=addRepeater-B6kcErBj.js.map
