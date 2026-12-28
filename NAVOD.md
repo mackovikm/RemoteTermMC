@@ -48,6 +48,17 @@ Klikněte na repeater a přihlaste se heslem (nejvýše 15 znaků), nebo jako ho
 
 Dole je konzole pro textové příkazy. Část panelů vyžaduje přihlášení správce. **Příkazy, které mění nastavení, se provedou hned.** Dotazy jdou přes éter, proto trvají jednotky až desítky sekund a běží vždy jen jeden.
 
+## Room servery
+
+Room server je „nástěnka“ v síti: příspěvky si ukládá a posílá je přihlášeným členům. V levém panelu jsou v sekci **Room servers**.
+
+- **Přihlášení:** po otevření se aplikace zkusí přihlásit sama (uloženým heslem, jinak bez hesla). Když to nejde, zadej heslo (nejvýše 15 znaků). Heslo si může zapamatovat prohlížeč.
+- **Zprávy:** po přihlášení room server posílá příspěvky a u každého je vidět autor. Neznámý autor se zobrazí jako začátek svého klíče. Píše se stejně jako přímá zpráva.
+- **Když přihlášení nikdo nepotvrdí:** v zatížené síti se odpověď může ztratit, proto se chat otevře i tak. Špatné heslo room server obvykle jen ignoruje, takže pokud nic nechodí, zkus heslo zadat znovu.
+- **Sync Now** (šipky v kroužku) znovu přihlásí a vyžádá nové příspěvky.
+- **Nástroje místnosti** (klíč): stav, seznam oprávnění (ACL), senzory a příkazová řádka. ACL a příkazy vyžadují přihlášení s administrátorským heslem.
+- **Udržování spojení:** room server přestane po třech nepotvrzených příspěvcích posílat další. V nastavení rádia lze zapnout pravidelný dotaz (keep-alive); běží jen, dokud je místnost otevřená a okno prohlížeče viditelné, a zatěžuje síť.
+
 ## Trace a hledání cest
 
 - **Trace** v levém panelu: sestavte smyčku z repeaterů a stiskněte **Odeslat trace**. Výsledek ukáže SNR na každém skoku.
@@ -134,7 +145,7 @@ Berou se jen repeatery. Nový import nahradí předchozí.
 
 ## Co tato verze neumí
 
-Room servery, boty, MQTT a Home Assistant, push notifikace, práci s privátním klíčem pro dodatečné dešifrování přímých zpráv a připojení přes BLE nebo TCP.
+Boty, MQTT a Home Assistant, push notifikace, práci s privátním klíčem pro dodatečné dešifrování přímých zpráv a připojení přes BLE nebo TCP.
 
 # Instalace a provoz
 

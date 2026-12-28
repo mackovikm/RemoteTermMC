@@ -233,6 +233,31 @@ public static partial class Endpoints
             return new { regions, raw, truncated, source };
         });
 
+        // ---------- room server ----------
+        // Příspěvky posílá room server sám; přicházejí jako podepsané přímé zprávy
+        Row Room(string key)
+        {
+            var row = Get(key);
+            return row.Long("type") == 3 ? row : throw Bad("Kontakt není room server");
+        }
+        api.MapPost("/contacts/{key}/room/login", async (string key, JsonElement body) =>
+        {
+            var password = body.Str("password") ?? "";
+            if (System.Text.Encoding.UTF8.GetByteCount(password) > 15) throw Bad("Heslo room serveru má nejvýše 15 znaků");
+            var (status, authenticated, message) = await radio.Login(Room(key), password);
+            return new { status, authenticated, message };
+        });
+        api.MapPost("/contacts/{key}/room/status", async (string key) => await radio.RepeaterStatus(Room(key)));
+        api.MapPost("/contacts/{key}/room/lpp-telemetry", async (string key) => new { sensors = await radio.Telemetry(Room(key)) });
+        api.MapPost("/contacts/{key}/room/acl", async (string key) => new
+        {
+            acl = (await radio.Acl(Room(key))).Select(a => new
+            {
+                pubkey_prefix = a.Prefix, name = NameOf(a.Prefix), permission = a.Permission,
+                permission_name = Permissions[a.Permission & 3]
+            })
+        });
+
         // ---------- sledovaná telemetrie ----------
         void Tracked(string route, string list, bool repeatersOnly)
         {

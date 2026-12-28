@@ -48,6 +48,17 @@ Click a repeater and log in with its password (15 characters at most) or as a gu
 
 At the bottom is a console for text commands. Some panels need an admin login. **Commands that change settings take effect immediately.** Requests travel over the air, so they take seconds to tens of seconds and only one runs at a time.
 
+## Room servers
+
+A room server is a bulletin board on the mesh: it stores posts and pushes them to logged-in members. Rooms are listed in the **Room servers** section of the sidebar.
+
+- **Logging in:** opening a room logs in automatically (with the remembered password, otherwise blank). If that fails, enter the password (15 characters at most). The browser can remember it.
+- **Messages:** once logged in, the room pushes its posts, each shown with its author. An unknown author appears as the start of their key. Write to a room as you would send a direct message.
+- **When nothing confirms the login:** replies get lost on a busy mesh, so the chat opens anyway. A room usually ignores a wrong password silently, so if nothing arrives, enter the password again.
+- **Sync Now** (circular arrows) logs in again and asks for new posts.
+- **Room server tools** (wrench): status, access list (ACL), sensors and a command console. The ACL and commands need an admin login.
+- **Keep-alive:** a room stops pushing after three unacknowledged posts. A periodic request can be turned on in the radio settings; it runs only while the room is open and the browser window visible, and it adds mesh traffic.
+
 ## Trace and path discovery
 
 - **Trace** in the sidebar: build a loop of repeaters and press **Send trace**. The result shows SNR for every hop.
@@ -134,7 +145,7 @@ Only repeaters are taken. A new import replaces the previous one.
 
 ## Not in this version
 
-Room servers, bots, MQTT and Home Assistant, push notifications, private-key handling for decrypting past direct messages, and BLE or TCP connections.
+Bots, MQTT and Home Assistant, push notifications, private-key handling for decrypting past direct messages, and BLE or TCP connections.
 
 # Installation and operation
 

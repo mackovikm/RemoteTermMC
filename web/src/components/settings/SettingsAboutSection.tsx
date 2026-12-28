@@ -41,7 +41,7 @@ export function SettingsAboutSection({
           <p>{tr('.NET edition: the server is rewritten in C#, for Linux and Windows.')}</p>
           <p className="text-muted-foreground">
             {tr(
-              'Added: Czech and English interface, packet path in replies, repeater lists from the web and import, built-in documentation.'
+              'Added: Czech and English interface, packet path in replies, repeater lists from the web and import, room servers, built-in documentation.'
             )}
           </p>
         </div>

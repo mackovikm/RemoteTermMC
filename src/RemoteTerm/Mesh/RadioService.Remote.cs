@@ -93,6 +93,7 @@ public sealed partial class RadioService
         int U16(int o) => BinaryPrimitives.ReadUInt16LittleEndian(d.AsSpan(o));
         int S16(int o) => BinaryPrimitives.ReadInt16LittleEndian(d.AsSpan(o));
         uint U32(int o) => Bin.U32(d.AsSpan(o));
+        bool room = contact.Long("type") == 3;
         return new Json
         {
             ["battery_volts"] = U16(0) / 1000.0, ["tx_queue_len"] = U16(2), ["noise_floor_dbm"] = S16(4),
@@ -100,7 +101,9 @@ public sealed partial class RadioService
             ["airtime_seconds"] = U32(16), ["uptime_seconds"] = U32(20), ["sent_flood"] = U32(24),
             ["sent_direct"] = U32(28), ["recv_flood"] = U32(32), ["recv_direct"] = U32(36), ["full_events"] = U16(40),
             ["last_snr_db"] = S16(42) / 4.0, ["direct_dups"] = U16(44), ["flood_dups"] = U16(46),
-            ["rx_airtime_seconds"] = U32(48), ["recv_errors"] = d.Length >= 56 ? U32(52) : null
+            // Room server má na tomto místě místo příjmového času a chyb dvě počítadla příspěvků
+            ["rx_airtime_seconds"] = room ? null : U32(48), ["recv_errors"] = !room && d.Length >= 56 ? U32(52) : null,
+            ["posted"] = room ? U16(48) : null, ["post_pushes"] = room ? U16(50) : null
         };
     }
 

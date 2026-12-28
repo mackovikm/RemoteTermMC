@@ -1483,6 +1483,8 @@ export const cs: Record<string, string> = {
     "Baterie",
   "TX Airtime":
     "Vysílací čas TX",
+  "Posts stored": "Uloženo příspěvků",
+  "Posts sent to members": "Rozesláno členům",
   "RX Airtime":
     "Čas příjmu RX",
   "Last RSSI":
@@ -3043,7 +3045,7 @@ export const cs: Record<string, string> = {
   'Loading documentation...': 'Načítání dokumentace...',
   'Documentation could not be loaded.': 'Dokumentaci se nepodařilo načíst.',
   '.NET edition: the server is rewritten in C#, for Linux and Windows.': 'Verze pro .NET: server je nově napsaný v C#, pro Linux i Windows.',
-  'Added: Czech and English interface, packet path in replies, repeater lists from the web and import, built-in documentation.': 'Navíc: české a anglické rozhraní, cesta paketu v odpovědi, seznamy repeaterů z webu a jejich import, vestavěná dokumentace.',
+  'Added: Czech and English interface, packet path in replies, repeater lists from the web and import, room servers, built-in documentation.': 'Navíc: české a anglické rozhraní, cesta paketu v odpovědi, seznamy repeaterů z webu a jejich import, room servery, vestavěná dokumentace.',
   'Based on Remote-Terminal-for-MeshCore by Jack Kingsman.': 'Vychází z projektu Remote-Terminal-for-MeshCore, autor Jack Kingsman.',
   'Original project': 'Původní projekt',
   'Built for': 'Určeno pro',

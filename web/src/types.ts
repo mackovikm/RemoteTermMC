@@ -510,7 +510,10 @@ export interface RepeaterStatusResponse {
   packets_received: number;
   packets_sent: number;
   airtime_seconds: number;
-  rx_airtime_seconds: number;
+  rx_airtime_seconds: number | null;
+  /** Room server only: stored posts and pushes to members */
+  posted?: number | null;
+  post_pushes?: number | null;
   uptime_seconds: number;
   sent_flood: number;
   sent_direct: number;

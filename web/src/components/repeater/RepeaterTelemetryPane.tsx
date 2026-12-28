@@ -31,7 +31,10 @@ export function TelemetryPane({
   disabled?: boolean;
 }) {
   const txPct = data ? formatAirtimePercent(data.airtime_seconds, data.uptime_seconds) : null;
-  const rxPct = data ? formatAirtimePercent(data.rx_airtime_seconds, data.uptime_seconds) : null;
+  const rxPct =
+    data?.rx_airtime_seconds != null
+      ? formatAirtimePercent(data.rx_airtime_seconds, data.uptime_seconds)
+      : null;
   const rxPerMin = data ? formatPerMinute(data.packets_received, data.uptime_seconds) : null;
   const txPerMin = data ? formatPerMinute(data.packets_sent, data.uptime_seconds) : null;
 
@@ -52,15 +55,21 @@ export function TelemetryPane({
               </>
             }
           />
-          <KvRow
-            label={tr("RX Airtime")}
-            value={
-              <>
-                {formatDuration(data.rx_airtime_seconds)}
-                {rxPct && <Secondary>({rxPct})</Secondary>}
-              </>
-            }
-          />
+          {data.rx_airtime_seconds != null && (
+            <KvRow
+              label={tr("RX Airtime")}
+              value={
+                <>
+                  {formatDuration(data.rx_airtime_seconds)}
+                  {rxPct && <Secondary>({rxPct})</Secondary>}
+                </>
+              }
+            />
+          )}
+          {data.posted != null && <KvRow label={tr("Posts stored")} value={String(data.posted)} />}
+          {data.post_pushes != null && (
+            <KvRow label={tr("Posts sent to members")} value={String(data.post_pushes)} />
+          )}
           <Separator className="my-1" />
           <KvRow label={tr("Noise Floor")} value={`${data.noise_floor_dbm} dBm`} />
           <KvRow label={tr("Last RSSI")} value={`${data.last_rssi_dbm} dBm`} />

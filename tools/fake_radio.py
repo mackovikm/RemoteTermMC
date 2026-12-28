@@ -30,6 +30,8 @@ def contact_frame(key, name, ctype=1, plen=255, path=b""):
 contacts[ALICE] = contact_frame(ALICE, "Alice")
 REPEATER = hashlib.sha256(b"repeater").digest()
 contacts[REPEATER] = contact_frame(REPEATER, "Kopec", ctype=2)
+ROOM = hashlib.sha256(b"room").digest()
+contacts[ROOM] = contact_frame(ROOM, "Klubovna", ctype=3)
 PASSWORD = "heslo"
 scopes = []      # historie nastaveného regionu (pro kontrolu)
 
@@ -125,10 +127,16 @@ def handle(cmd):
         key, password = cmd[1:33], cmd[33:].decode()
         sent_reply(key[:4])
         push_later(bytes([0x85, 1]) + key[:6] if password == PASSWORD else bytes([0x86, 0]) + key[:6])
+        if key == ROOM and password == PASSWORD:   # room po přihlášení pošle příspěvky podepsané autorem
+            schedule(0.8, lambda: room_post(ALICE[:4], "Vítejte v klubovně"))
+            schedule(1.0, lambda: room_post(bytes.fromhex("deadbeef"), "Příspěvek od neznámého"))
     elif code == 50:  # binární dotaz
         tag = new_tag()
         sent_reply(tag)
-        push_later(bytes([0x8C, 0]) + tag + binary_answer(cmd[33], cmd[34:]))
+        answer = binary_answer(cmd[33], cmd[34:])
+        if cmd[33] == 1 and cmd[1:33] == ROOM:   # room server: počet příspěvků a jejich rozeslání
+            answer = answer[:48] + struct.pack("<HH", 12, 34)
+        push_later(bytes([0x8C, 0]) + tag + answer)
     elif code == 57:  # anonymní dotaz na regiony
         tag = new_tag()
         sent_reply(tag)
@@ -185,6 +193,11 @@ def handle(cmd):
         pass
     else:
         send(b"\0")
+
+def room_post(author, text):
+    queue.append(bytes([16, 20, 0, 0]) + ROOM[:6] + bytes([255, 2]) + struct.pack("<I", int(time.time()))
+                 + author + text.encode())
+    send(bytes([0x83]))
 
 def incoming_dm():
     text = "Ahoj, tady Alice".encode()
