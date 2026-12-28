@@ -12,6 +12,7 @@ public static partial class Endpoints
 
     static void MapRemote(RouteGroupBuilder api, RadioService radio, Store store, Hub hub)
     {
+        var events = radio.Events;
         var db = store.Db;
         Row Get(string key) => store.Contact(key) ?? throw NotFound("Kontakt");
         Row Repeater(string key)
@@ -109,7 +110,11 @@ public static partial class Endpoints
             if (contact.Long("type") is not (2 or 3)) throw Bad("Příkazy lze posílat jen repeateru nebo room serveru");
             var command = body.Required("command").Trim();
             if (command.Length == 0 || System.Text.Encoding.UTF8.GetByteCount(command) > 160) throw Bad("Příkaz musí mít 1–160 bajtů");
+            var who = contact.StrN("name") ?? key[..12];
+            var shown = EventLog.Mask(command);
             var reply = (await radio.Cli(contact, [command], 20))[0];
+            if (reply is null) events.Add("warn", "{name}: {command} → no answer", ("name", who), ("command", shown));
+            else events.Add("info", "{name}: {command} → {reply}", ("name", who), ("command", shown), ("reply", RadioService.CliText(reply)));
             return new
             {
                 command,

@@ -54,6 +54,8 @@ public static partial class Endpoints
         MapPackets(api, radio, store);
         MapSettings(api, radio, store, hub);
         MapRemote(api, radio, store, hub);
+        var events = app.Services.GetRequiredService<EventLog>();
+        api.MapGet("/events", (long? after) => events.After(after ?? 0));
         MapWebRepeaters(api, radio, store, hub, app.Services.GetRequiredService<WebRepeaters>());
 
         MapDocs(api);

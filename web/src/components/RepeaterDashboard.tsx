@@ -23,6 +23,7 @@ import { LppTelemetryPane } from './repeater/RepeaterLppTelemetryPane';
 import { OwnerInfoPane } from './repeater/RepeaterOwnerInfoPane';
 import { RegionsPane } from './repeater/RepeaterRegionsPane';
 import { ActionsPane } from './repeater/RepeaterActionsPane';
+import { EventLogPane } from './repeater/EventLogPane';
 import { TrafficPane } from './repeater/TrafficPane';
 import { ConsoleWorkspace } from './repeater/ConsoleWorkspace';
 import { TelemetryHistoryPane } from './repeater/RepeaterTelemetryHistoryPane';
@@ -426,6 +427,8 @@ export function RepeaterDashboard({
               loading={consoleLoading}
               onSend={sendConsoleCommand}
             />
+
+            <EventLogPane />
 
             <TrafficPane contacts={contacts} repeaterKey={conversation.id} />
 

@@ -4,7 +4,7 @@ import { getContactDisplayName } from './pubkey';
 import type { SettingsSection } from '../components/settings/settingsConstants';
 
 interface ParsedHashConversation {
-  type: 'channel' | 'contact' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs';
+  type: 'channel' | 'contact' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs' | 'events';
   /** Conversation identity token (channel key or contact public key, or legacy name token) */
   name: string;
   /** Optional human-readable label segment (ignored for identity resolution) */
@@ -51,6 +51,10 @@ export function parseHashConversation(): ParsedHashConversation | null {
 
   if (hash === 'trace') {
     return { type: 'trace', name: 'trace' };
+  }
+
+  if (hash === 'events') {
+    return { type: 'events', name: 'events' };
   }
 
   if (hash === 'docs') {
@@ -164,6 +168,7 @@ export function getConversationHash(conv: Conversation | null): string {
   if (conv.type === 'search') return '#search';
   if (conv.type === 'mentions') return '#mentions';
   if (conv.type === 'trace') return '#trace';
+  if (conv.type === 'events') return '#events';
   if (conv.type === 'docs') return '#docs';
 
   // Use immutable IDs for identity, append readable label for UX.

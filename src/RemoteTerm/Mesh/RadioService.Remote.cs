@@ -55,10 +55,22 @@ public sealed partial class RadioService
         for (int attempt = 0; ; attempt++)
         {
             var sent = await client.SendLogin(key, password);
+            var name = contact.StrN("name") ?? key[..12];
+            events.Add("info", sent.Flood ? "Login to {name} sent (flood), waiting for the reply…" : "Login to {name} sent (direct), waiting for the reply…", ("name", name));
             if (await replies.Next(Wait(sent)) is { } reply)
-                return reply[0] == Resp.PushLoginOk
-                    ? ("ok", true, (string?)null)
-                    : ("error", false, "Uzel přihlášení odmítl (zkontrolujte heslo)");
+            {
+                if (reply[0] != Resp.PushLoginOk)
+                {
+                    events.Add("error", "Push: login to {name} was refused.", ("name", name));
+                    return ("error", false, "Uzel přihlášení odmítl (zkontrolujte heslo)");
+                }
+                if (reply.Length >= 14)
+                    events.Add("ok", "Push: logged in to {name} (permissions {perms}, ACL {acl}, firmware level {level})",
+                        ("name", name), ("perms", reply[1]), ("acl", reply[12]), ("level", reply[13]));
+                else events.Add("ok", "Push: logged in to {name}", ("name", name));
+                return ("ok", true, (string?)null);
+            }
+            if (attempt > 0 || sent.Flood) events.Add("warn", "{name} did not answer the login.", ("name", name));
             // Cesta mohla zastarat: zahodit ji a zkusit jednou floodem
             if (attempt > 0 || sent.Flood) return ("timeout", false, "Uzel neodpověděl (nedostupný, nebo špatné heslo)");
             await client.ResetPath(key);

@@ -30,6 +30,10 @@ Vedle něj jsou další odkazy pro stejnou trasu (i v okně s cestou):
 
 Odkazy do analyzeru vedou na `analyzer.meshcore.cz`; když máte jako zdroj repeaterů vlastní analyzer (adresa `…/api/nodes`), vedou na něj. U delší trasy v síti se ztrátami se trace nemusí vrátit.
 
+## Protokol událostí
+
+**Protokol událostí** v levém panelu (a stejnojmenný blok na obrazovce repeateru) vypisuje, co se děje: připojení a údaje o rádiu (klíč, výkon, poloha, parametry, firmware), počty načtených kontaktů, přihlášení k repeateru nebo room serveru a jeho výsledek, povely z konzole s odpověďmi, push zprávy (nové zprávy, adverty, změny cest, potvrzení doručení) a chyby. Hesla v povelech se nahrazují `***`. Uchovává se posledních 500 záznamů do restartu serveru; **Vymazat** vyprázdní jen zobrazení.
+
 ## Kanály a kontakty
 
 Tlačítkem **Přidat kanál nebo kontakt** vytvoříte:

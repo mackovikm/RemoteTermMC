@@ -23,6 +23,7 @@ builder.Services.AddSingleton(new RadioOptions(Env("MESHCORE_SERIAL_PORT"),
 // Relativní cesta se počítá od aktuálního adresáře, stejně jako v původní aplikaci
 builder.Services.AddSingleton(new Store(Env("MESHCORE_DATABASE_PATH") ?? Path.Combine("data", "meshcore.db")));
 builder.Services.AddSingleton<Hub>();
+builder.Services.AddSingleton<EventLog>();
 builder.Services.AddSingleton<WebRepeaters>();
 builder.Services.AddSingleton<RadioService>();
 builder.Services.AddHostedService(s => s.GetRequiredService<RadioService>());

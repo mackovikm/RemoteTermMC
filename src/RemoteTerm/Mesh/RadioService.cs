@@ -11,8 +11,9 @@ namespace RemoteTerm.Mesh;
 public sealed record RadioOptions(string? Port, int Baud);
 
 /// <summary>Drží spojení s rádiem (s automatickým obnovením), synchronizuje data a odesílá zprávy.</summary>
-public sealed partial class RadioService(RadioOptions options, Store store, Hub hub, ILogger<RadioService> log) : BackgroundService
+public sealed partial class RadioService(RadioOptions options, Store store, Hub hub, ILogger<RadioService> log, EventLog events) : BackgroundService
 {
+    public EventLog Events => events;
     public RadioClient? Client { get; private set; }
     public SelfInfo? Self { get; private set; }
     public DeviceInfo? Device { get; private set; }
@@ -21,6 +22,7 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
 
     volatile bool _ready, _paused;
     long _observation;
+    string? _lastError;
     readonly string?[] _slots = new string?[64];                 // slot rádia -> klíč kanálu
     readonly Dictionary<string, (long Message, DateTime Expires)> _acks = new();
     readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -73,11 +75,17 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
                 if (!_paused) await RunSession(cts.Token);
             }
             catch (OperationCanceledException) { }
-            catch (Exception e) { log.LogWarning("Rádio: {Error}", e.Message); }
+            catch (Exception e)
+            {
+                log.LogWarning("Rádio: {Error}", e.Message);
+                // Stejná chyba se při opakovaných pokusech nezapisuje znovu
+                if (e.Message != _lastError) events.Add("error", "Radio: {error}", ("error", _lastError = e.Message));
+            }
             finally
             {
                 bool wasConnected = Client is not null;
                 _ready = false;
+                if (wasConnected && _ready == false) events.Add("warn", "Radio disconnected.");
                 Client?.Dispose();
                 Client = null;
                 ConnectionInfo = null;
@@ -107,8 +115,15 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
         Device = await client.DeviceQuery();
         try { await client.SetTime((uint)Store.Now); }
         catch (RadioException e) { log.LogInformation("{Error} (rádio možná má čas napřed)", e.Message); }
+        _lastError = null;
+        LogRadio(port);
         await SyncContacts(client);
-        await SyncChannels(client);
+        try { await SyncChannels(client); }
+        catch (RadioException e)
+        {
+            events.Add("error", "Channels could not be read: {error}", ("error", e.Message));
+            throw;
+        }
         if (GlobalScope().Length > 0) await ApplyFloodScope(client);
         _ready = true;
         log.LogInformation("Připojeno k {Name} na {Port}", Self.Name, port);
@@ -130,6 +145,23 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
             link.Cancel();
             try { await periodic; } catch (OperationCanceledException) { }
         }
+    }
+
+    void LogRadio(string port)
+    {
+        var s = Self!;
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        events.Add("ok", "Connected ({port}).", ("port", port));
+        events.Add("info", "Device: {name}", ("name", s.Name));
+        events.Add("info", "  Node type: {type} (1=chat, 2=repeater, 3=room server, 4=sensor)", ("type", s.AdvType));
+        events.Add("info", "  Key: {key}", ("key", s.PublicKey));
+        events.Add("info", "  TX power: {power} dBm (max {max} dBm)", ("power", s.TxPower), ("max", s.MaxTxPower));
+        events.Add("info", "  Position: {position}", ("position", string.Format(inv, "{0:0.000000}, {1:0.000000}", s.Lat, s.Lon)));
+        events.Add("info", "  Radio: {radio}", ("radio", string.Format(inv, "{0} MHz, BW {1} kHz, SF{2}, CR {3}", s.Freq, s.Bw, s.Sf, s.Cr)));
+        events.Add("info", "  Flags: {flags}", ("flags",
+            $"multi_acks={s.MultiAcks}, loc_policy={s.AdvLocPolicy}, telemetry={s.TelemetryMode}, manual_add={(s.ManualAddContacts ? 1 : 0)}"));
+        if (Device is { } d)
+            events.Add("info", "  Firmware: {firmware}", ("firmware", $"{d.Version} ({d.Build}), {d.Model}"));
     }
 
     async Task Periodic(RadioClient client, CancellationToken stop)
@@ -188,6 +220,8 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
             return true;
         });
         log.LogInformation("Z rádia načteno {Count} kontaktů", contacts.Count);
+        events.Add("info", "Contacts loaded: {count} (repeaters: {repeaters}, room servers: {rooms}).",
+            ("count", contacts.Count), ("repeaters", contacts.Count(c => c.Type == 2)), ("rooms", contacts.Count(c => c.Type == 3)));
     }
 
     public Json Upsert(RadioContact c, bool heard, bool onRadio = true)
@@ -306,6 +340,7 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
         if (added == 0) return;
         var row = store.Db.One("SELECT * FROM messages WHERE id = last_insert_rowid()")!;
         store.Db.Execute("UPDATE contacts SET last_contacted = ?, last_seen = ? WHERE public_key = ?", now, now, key);
+        events.Add("push", "Message from {name}", ("name", senderName ?? key[..Math.Min(12, key.Length)]));
         hub.Broadcast("message", store.MessageJson(row));
     }
 
@@ -394,6 +429,7 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
                 HandleRawPacket(f);
                 break;
             case Resp.PushMsgWaiting:
+                events.Add("push", "Push: new messages are waiting.");
                 await DrainMessages(client);
                 break;
             case Resp.PushAck when f.Length >= 5:
@@ -401,11 +437,18 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
                 break;
             case Resp.PushNewAdvert when f.Length >= RadioContact.FrameLength:
                 // Rádio má ruční přidávání: kontakt uložíme do databáze, ale do rádia ne
-                hub.Broadcast("contact", Upsert(RadioContact.Parse(f), heard: true, onRadio: false));
+                var heard = RadioContact.Parse(f);
+                events.Add("push", "Push: new node heard: {name} ({key})", ("name", heard.Name), ("key", heard.PublicKey[..12]));
+                hub.Broadcast("contact", Upsert(heard, heard: true, onRadio: false));
                 break;
             case Resp.PushAdvert or Resp.PushPathUpdate when f.Length >= 33:
                 var key = Hex.Lower(f.AsSpan(1, 32));
-                if (await client.GetContact(key) is { } contact) hub.Broadcast("contact", Upsert(contact, heard: true));
+                if (await client.GetContact(key) is { } contact)
+                {
+                    events.Add("push", f[0] == Resp.PushAdvert ? "Push: advert from {name}" : "Push: path to {name} updated",
+                        ("name", contact.Name.Length > 0 ? contact.Name : key[..12]));
+                    hub.Broadcast("contact", Upsert(contact, heard: true));
+                }
                 break;
             case Resp.PushContactDeleted when f.Length >= 33:
                 store.Db.Execute("UPDATE contacts SET on_radio = 0 WHERE public_key = ?", Hex.Lower(f.AsSpan(1, 32)));
@@ -423,6 +466,7 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
             foreach (var k in _acks.Where(x => x.Value.Message == id).Select(x => x.Key).ToList()) _acks.Remove(k);
         }
         store.Db.Execute("UPDATE messages SET acked = MAX(acked, 1) WHERE id = ?", id);
+        events.Add("push", "Push: message delivery confirmed.");
         hub.Broadcast("message_acked", new { message_id = id, ack_count = 1 });
     }
 

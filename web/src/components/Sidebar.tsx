@@ -3,6 +3,7 @@ import {
   AtSign,
   Bell,
   BookOpen,
+  ScrollText,
   BellOff,
   Cable,
   ChartNetwork,
@@ -905,6 +906,14 @@ export const Sidebar = memo(function Sidebar({
               id: 'search',
               name: 'Message Search',
             }),
+        }),
+        renderSidebarActionRow({
+          key: 'tool-events',
+          active: isActive('events', 'events'),
+          icon: <ScrollText className="h-4 w-4" />,
+          label: tr("Event log"),
+          onClick: () =>
+            handleSelectConversation({ type: 'events', id: 'events', name: 'Event log' }),
         }),
         renderSidebarActionRow({
           key: 'tool-docs',

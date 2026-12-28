@@ -43,6 +43,8 @@ function resolveConversationFromHash(
       return { type: 'search', id: 'search', name: 'Message Search' };
     case 'mentions':
       return { type: 'mentions', id: 'mentions', name: 'Mentions' };
+    case 'events':
+      return { type: 'events', id: 'events', name: 'Event log' };
     case 'docs':
       return { type: 'docs', id: 'docs', name: 'Documentation' };
     case 'trace':
@@ -153,6 +155,11 @@ export function useConversationRouter({
       hasSetDefaultConversation.current = true;
       return;
     }
+    if (hashConv?.type === 'events') {
+      setActiveConversationState({ type: 'events', id: 'events', name: 'Event log' });
+      hasSetDefaultConversation.current = true;
+      return;
+    }
     if (hashConv?.type === 'docs') {
       setActiveConversationState({ type: 'docs', id: 'docs', name: 'Documentation' });
       hasSetDefaultConversation.current = true;
@@ -174,6 +181,7 @@ export function useConversationRouter({
           lastViewed.type === 'visualizer' ||
           lastViewed.type === 'mentions' ||
           lastViewed.type === 'docs' ||
+          lastViewed.type === 'events' ||
           lastViewed.type === 'trace')
       ) {
         setActiveConversationState(lastViewed);

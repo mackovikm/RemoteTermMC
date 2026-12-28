@@ -348,7 +348,7 @@ export interface ResendChannelMessageResponse {
 }
 
 type ConversationType =
-  'contact' | 'channel' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs';
+  'contact' | 'channel' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs' | 'events';
 
 export interface Conversation {
   type: ConversationType;

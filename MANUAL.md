@@ -35,6 +35,10 @@ Next to it are more links for the same route (also in the path window):
 
 Analyzer links go to `analyzer.meshcore.cz`, or to your own analyzer if that is the repeater source (an `…/api/nodes` address). A long trace may not come back on a lossy mesh.
 
+## Event log
+
+**Event log** in the sidebar (and the block of the same name on the repeater screen) lists what is going on: the connection and radio details (key, power, position, parameters, firmware), how many contacts were loaded, logins to repeaters and room servers with their result, console commands with replies, pushes (new messages, adverts, path changes, delivery confirmations) and errors. Passwords in commands are replaced by `***`. The last 500 entries are kept until the server restarts; **Clear** empties only the view.
+
 ## Channels and contacts
 
 **Add channel or contact** creates:
