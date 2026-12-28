@@ -1,3 +1,4 @@
+import { subscribeTraceRequest, takeTraceRequest } from '../utils/traceRequest';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Plus, X } from 'lucide-react';
 
@@ -253,6 +254,28 @@ export function TracePane({ contacts, config, onRunTracePath }: TracePaneProps) 
   const [recentTracesOpen, setRecentTracesOpen] = useState(false);
   const [recentNodeKeys, setRecentNodeKeys] = useState<string[]>(loadRecentNodeKeys);
   const activeRunTokenRef = useRef(0);
+
+  // A route handed over from a message is filled in; sending it stays up to the user
+  useEffect(() => {
+    const apply = () => {
+      const request = takeTraceRequest();
+      if (!request) return;
+      activeRunTokenRef.current += 1;
+      setLoading(false);
+      setError(null);
+      setResult(null);
+      setDraftHops(
+        request.hops.map((hopHex, i) => ({
+          id: nextDraftHopId('custom', i),
+          kind: 'custom' as const,
+          hopHex,
+          hopBytes: request.hopBytes,
+        }))
+      );
+    };
+    apply();
+    return subscribeTraceRequest(apply);
+  }, []);
 
   const repeaters = useMemo(() => {
     const deduped = new Map<string, Contact>();

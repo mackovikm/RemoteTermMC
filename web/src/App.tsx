@@ -1,3 +1,4 @@
+import { subscribeTraceRequest } from './utils/traceRequest';
 import { lazy, useEffect, useCallback, useRef, useState, useMemo, type MouseEvent } from 'react';
 import { api } from './api';
 import { takePrefetchOrFetch } from './prefetch';
@@ -302,6 +303,13 @@ export function App() {
 
   // Wire up the ref bridge so useContactsAndChannels handlers reach the real setter
   setActiveConversationRef.current = setActiveConversation;
+  useEffect(
+    () =>
+      subscribeTraceRequest(() =>
+        setActiveConversationRef.current({ type: 'trace', id: 'trace', name: 'Trace' })
+      ),
+    []
+  );
 
   const {
     targetMessageId,

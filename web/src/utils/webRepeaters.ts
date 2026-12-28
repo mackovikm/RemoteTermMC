@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import type { Contact } from '../types';
+import { analyzerBase, DEFAULT_ANALYZER } from './repeaterMapLink';
 
 export interface KnownRepeater {
   public_key: string;
@@ -82,6 +83,7 @@ export function lookupRepeater(prefix: string): ResolvedContact[] {
 /** Po importu nebo stažení seznamu dohledat vše znovu. */
 export function resetRepeaterCache() {
   generation += 1;
+  analyzer = null;
   cache.clear();
   queue.clear();
   changed();
@@ -95,4 +97,32 @@ export function useRepeaterVersion(): number {
     },
     () => version
   );
+}
+
+let analyzer: string | null = null;
+let analyzerLoading = false;
+
+async function loadAnalyzer() {
+  analyzerLoading = true;
+  const started = generation;
+  let base = DEFAULT_ANALYZER;
+  try {
+    const res = await fetch('./api/web-repeaters');
+    if (res.ok) {
+      const status = (await res.json()) as { source?: string; custom_url?: string };
+      base = analyzerBase(status.source, status.custom_url) ?? DEFAULT_ANALYZER;
+    }
+  } catch {
+    // Without the server the default analyzer is used
+  }
+  analyzerLoading = false;
+  if (started === generation) analyzer = base;
+  changed();
+}
+
+/** Analyzer of the source selected in settings; the Czech one when the source is a map. */
+export function useAnalyzerBase(): string {
+  useRepeaterVersion();
+  if (analyzer === null && !analyzerLoading) void loadAnalyzer();
+  return analyzer ?? DEFAULT_ANALYZER;
 }

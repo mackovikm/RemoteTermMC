@@ -1485,6 +1485,13 @@ export const cs: Record<string, string> = {
     "Vysílací čas TX",
   "Posts stored": "Uloženo příspěvků",
   "Posts sent to members": "Rozesláno členům",
+  'trace': 'trace',
+  'analyzer: packet': 'analyzer: paket',
+  'analyzer: route': 'analyzer: trasa',
+  'Prepare a trace along this route': 'Připravit trace po této trase',
+  'Show the route on the map': 'Zobrazit trasu na mapě',
+  'Open this packet in the analyzer': 'Otevřít tento paket v analyzeru',
+  'Look the route up on the analyzer map': 'Vyhledat trasu na mapě analyzeru',
   "RX Airtime":
     "Čas příjmu RX",
   "Last RSSI":

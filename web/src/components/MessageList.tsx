@@ -32,6 +32,8 @@ import { formatHopCounts, formatPathHopWidths, type SenderInfo } from '../utils/
 import { getDirectContactRoute } from '../utils/pathUtils';
 import { ContactAvatar } from './ContactAvatar';
 import { PathModal } from './PathModal';
+import { PathLinks } from './PathLinks';
+import { useAnalyzerBase } from '../utils/webRepeaters';
 import { RawPacketInspectorDialog } from './RawPacketDetailModal';
 import { toast } from './ui/sonner';
 import { handleKeyboardActivate } from '../utils/a11y';
@@ -607,9 +609,11 @@ interface SelectedPath {
   messageId?: number;
   packetId?: number | null;
   isOutgoingChan?: boolean;
+  showMap?: boolean;
 }
 
 interface MessageRowProps {
+  analyzer?: string;
   msg: Message;
   isFirstMessage: boolean;
   isFirstInGroup: boolean;
@@ -658,6 +662,7 @@ const MessageRow = memo(function MessageRow({
   onSenderClick,
   viaLabel,
   replyPathText,
+  analyzer,
   onReplyPath,
   onChannelReferenceClick,
   onOpenContactInfo,
@@ -722,8 +727,9 @@ const MessageRow = memo(function MessageRow({
       ? `View info for ${avatarName}`
       : `View info for ${avatarKey.slice(0, 12)}`;
 
-  const openIncomingPath = () =>
+  const openIncomingPath = (showMap?: boolean) =>
     onSelectPath({
+      showMap,
       paths: msg.paths!,
       senderInfo: resolveSenderInfo(msg, directSenderName || sender),
       messageId: msg.id,
@@ -828,7 +834,7 @@ const MessageRow = memo(function MessageRow({
                 {formatTime(msg.received_at)}
               </span>
               {!msg.outgoing && msg.paths && msg.paths.length > 0 && (
-                <HopCountBadge paths={msg.paths} variant="header" onClick={openIncomingPath} />
+                <HopCountBadge paths={msg.paths} variant="header" onClick={() => openIncomingPath()} />
               )}
               {msg.region && <RegionBadge region={msg.region} />}
             </div>
@@ -848,7 +854,7 @@ const MessageRow = memo(function MessageRow({
                   {formatTime(msg.received_at)}
                 </span>
                 {!msg.outgoing && msg.paths && msg.paths.length > 0 && (
-                  <HopCountBadge paths={msg.paths} variant="inline" onClick={openIncomingPath} />
+                  <HopCountBadge paths={msg.paths} variant="inline" onClick={() => openIncomingPath()} />
                 )}
                 {msg.region && <RegionBadge region={msg.region} />}
               </>
@@ -918,16 +924,28 @@ const MessageRow = memo(function MessageRow({
               {viaLabel}
             </div>
           )}
-          {replyPathText && onReplyPath && (
-            <button
-              type="button"
-              className="mt-1 rounded border border-border px-1.5 py-0.5 text-[0.6875rem] hover:text-primary"
-              title={tr("Insert the packet path into the reply")}
-              onClick={(e) => {
-                e.stopPropagation();
-                onReplyPath(replyPathText);
-              }}
-            >{tr("↩ path")}</button>
+          {replyPathText && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {onReplyPath && (
+                <button
+                  type="button"
+                  className="rounded border border-border px-1.5 py-0.5 text-[0.6875rem] hover:text-primary"
+                  title={tr("Insert the packet path into the reply")}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onReplyPath(replyPathText);
+                  }}
+                >{tr("↩ path")}</button>
+              )}
+              {analyzer && (
+                <PathLinks
+                  path={msg.paths?.[0]}
+                  packetHash={msg.packet_hash}
+                  analyzer={analyzer}
+                  onMap={() => openIncomingPath(true)}
+                />
+              )}
+            </div>
           )}
         </div>
         {/* Gated on the rich-payload pref: with it off the reaction you
@@ -1007,6 +1025,7 @@ export const MessageList = memo(function MessageList({
   const committedMessagesRef = useRef<Message[]>([]);
   const [showScrollToBottom, setShowScrollToBottom] = useState(false);
   const [selectedPath, setSelectedPath] = useState<SelectedPath | null>(null);
+  const analyzer = useAnalyzerBase();
   const [resendableIds, setResendableIds] = useState<Set<number>>(new Set());
   const resendTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
   const packetCacheRef = useRef<Map<number, RawPacket>>(new Map());
@@ -1452,6 +1471,7 @@ export const MessageList = memo(function MessageList({
               onSenderClick={onSenderClick}
               {...pathRowProps(msg, contacts)}
               onReplyPath={onReplyPath}
+              analyzer={analyzer}
               onChannelReferenceClick={onChannelReferenceClick}
               onOpenContactInfo={onOpenContactInfo}
               onSendReaction={onSendReaction}
@@ -1538,6 +1558,9 @@ export const MessageList = memo(function MessageList({
           open={true}
           onClose={() => setSelectedPath(null)}
           paths={selectedPath.paths}
+          initialMap={selectedPath.showMap}
+          packetHash={messages.find((m) => m.id === selectedPath.messageId)?.packet_hash}
+          analyzer={analyzer}
           senderInfo={selectedPath.senderInfo}
           contacts={contacts}
           config={config ?? null}

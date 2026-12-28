@@ -52,8 +52,8 @@ public static partial class Endpoints
             radio.Require();
             int width = (int)(body.Num("hop_hash_bytes") ?? 4);
             int flags = width switch { 1 => 0, 2 => 1, 4 => 2, _ => throw Bad("hop_hash_bytes musí být 1, 2 nebo 4") };
-            if (!body.TryGetProperty("hops", out var hops) || hops.ValueKind != JsonValueKind.Array || hops.GetArrayLength() is 0 or > 16)
-                throw Bad("Zadejte 1–16 skoků");
+            if (!body.TryGetProperty("hops", out var hops) || hops.ValueKind != JsonValueKind.Array || hops.GetArrayLength() is 0 or > 32 || hops.GetArrayLength() * width > 64)
+                throw Bad("Zadejte 1–32 skoků");
             var nodes = new List<(string Role, string? Key, string? Name, string Hash)>();
             foreach (var hop in hops.EnumerateArray())
             {

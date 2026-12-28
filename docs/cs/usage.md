@@ -21,6 +21,15 @@ Přímou zprávu lze poslat jen kontaktu, jehož celý klíč už znáte (uzel p
 
 Tlačítko **↩ cesta** u příchozí kanálové zprávy vloží do pole pro psaní text `@[odesílatel] N hopy: A > B > C`, zkrácený nejvýše na 133 bajtů. Odešlete ho sami tlačítkem **Odeslat**.
 
+Vedle něj jsou další odkazy pro stejnou trasu (i v okně s cestou):
+
+- **trace** otevře nástroj Trace s předvyplněnou trasou tam a zpět: od repeateru nejblíž k vám směrem k odesílateli a zpět. Odešlete ji sami tlačítkem **Odeslat trace**. Tříbajtové hashe se zkrátí na dva bajty. Když by trasa měla víc než 32 skoků, odkaz se nezobrazí.
+- **mapa** ukáže trasu na mapě v aplikaci. Uzly bez polohy na ní chybí.
+- **analyzer: paket** otevře tento paket v analyzeru CoreScope. Uvidíte ho jen tehdy, když ho zachytil některý jeho pozorovatel.
+- **analyzer: trasa** vloží hashe trasy do hledání cest na mapě analyzeru.
+
+Odkazy do analyzeru vedou na `analyzer.meshcore.cz`; když máte jako zdroj repeaterů vlastní analyzer (adresa `…/api/nodes`), vedou na něj. U delší trasy v síti se ztrátami se trace nemusí vrátit.
+
 ## Kanály a kontakty
 
 Tlačítkem **Přidat kanál nebo kontakt** vytvoříte:
@@ -118,7 +127,9 @@ Zdroj zvolíte v **Nastavení → Rádio → Repeatery na webu**:
 | Mapa map.meshcore.io – celý svět | všechny |
 | Vlastní adresa | všechny z vámi zadané adresy (potvrďte **Použít zdroj**) |
 
-Hranice ČR je zjednodušená. Adresa české sítě zatím nebyla ověřena na živém serveru; použitý zdroj je vidět pod tlačítky.
+U každého nalezeného repeateru s polohou je odkaz **mapa**. Otevře mapu podle zvoleného zdroje: u české sítě mapu na `analyzer.meshcore.cz` se zvýrazněným uzlem, u obou voleb map.meshcore.io mapu map.meshcore.io. U vlastní adresy tvaru `…/api/nodes` se otevře mapa toho analyzeru, jinak map.meshcore.io.
+
+Hranice ČR je zjednodušená. Použitý zdroj je vidět pod tlačítky.
 
 Změna zdroje smaže dříve stažený seznam. **Smazat stažený seznam** a **Smazat import** mažou jen tyto seznamy. Repeatery v kontaktech smažete v **Nastavení → Správa rádia a aplikace**, hromadným mazáním.
 

@@ -16,6 +16,8 @@ import {
 } from '../utils/pathUtils';
 import { formatTime } from '../utils/messageParser';
 import { getMapFocusHash } from '../utils/urlHash';
+import { PathLinks } from './PathLinks';
+import { DEFAULT_ANALYZER } from '../utils/repeaterMapLink';
 import { useDistanceUnit } from '../contexts/DistanceUnitContext';
 import type { DistanceUnit } from '../utils/distanceUnits';
 import { tr } from '../i18n';
@@ -38,6 +40,10 @@ interface PathModalProps {
   onResend?: (messageId: number, newTimestamp?: boolean) => void;
   onAnalyzePacket?: () => void;
   reachEnabled?: boolean;
+  /** Open with the route map already shown */
+  initialMap?: boolean;
+  packetHash?: string | null;
+  analyzer?: string;
 }
 
 export function PathModal({
@@ -54,10 +60,13 @@ export function PathModal({
   onResend,
   onAnalyzePacket,
   reachEnabled,
+  initialMap,
+  packetHash,
+  analyzer = DEFAULT_ANALYZER,
 }: PathModalProps) {
   useRepeaterVersion();
   const { distanceUnit } = useDistanceUnit();
-  const [mapModalIndex, setMapModalIndex] = useState<number | null>(null);
+  const [mapModalIndex, setMapModalIndex] = useState<number | null>(initialMap && paths.length > 0 ? 0 : null);
   const hasResendActions = isOutgoingChan && messageId !== undefined && onResend;
   const hasPaths = paths.length > 0;
   const showAnalyzePacket = hasPaths && packetId != null && onAnalyzePacket;
@@ -209,6 +218,13 @@ export function PathModal({
                     onClick={() => setMapModalIndex(index)}
                     className="text-xs text-primary hover:underline cursor-pointer shrink-0 ml-2"
                   >{tr("Map route")}</button>
+                </div>
+                <div className="mb-2 flex flex-wrap gap-1">
+                  <PathLinks
+                    path={paths[index]}
+                    packetHash={index === 0 ? packetHash : null}
+                    analyzer={analyzer}
+                  />
                 </div>
                 <PathVisualization
                   resolved={pathData.resolved}

@@ -106,6 +106,7 @@ def handle(cmd):
         send(bytes([4]) + struct.pack("<I", int(time.time())))
         # po synchronizaci přijde provoz z "éteru"
         schedule(1.0, lambda: log_data(group_packet(PUBLIC, "Bob: ahoj z éteru @[SimRadio]", int(time.time()))))
+        schedule(1.2, lambda: log_data(group_packet(PUBLIC, "Kufstein: pozdrav přes tři repeatery", int(time.time()), bytes([0xAA, 0xBB, 0xCC]))))
         schedule(1.5, incoming_dm)
         schedule(2.0, lambda: log_data(scoped_packet("cz", PUBLIC, "Eva: zpráva s regionem", int(time.time()))))
     elif code == 31:

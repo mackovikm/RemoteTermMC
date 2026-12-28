@@ -4,6 +4,7 @@ import { Input } from '../ui/input';
 import { toast } from '../ui/sonner';
 import { resetRepeaterCache, type KnownRepeater } from '../../utils/webRepeaters';
 import { tr } from '../../i18n';
+import { repeaterMapLink } from '../../utils/repeaterMapLink';
 
 type Source = 'cz' | 'map-cz' | 'map' | 'custom';
 
@@ -233,7 +234,7 @@ export function WebRepeatersSection() {
           {(r.lat !== 0 || r.lon !== 0) && (
             <a
               className="underline"
-              href={`https://map.meshcore.io/?lat=${r.lat}&lon=${r.lon}&zoom=14`}
+              href={repeaterMapLink(status?.source, status?.custom_url, r)}
               target="_blank"
               rel="noreferrer"
             >{tr("map")}</a>

@@ -26,6 +26,15 @@ You can send a direct message only to a contact whose full key you know (the nod
 
 The **↩ path** button on an incoming channel message puts `@[sender] N hops: A > B > C` into the message box, cut to at most 133 bytes. You send it yourself with **Send**.
 
+Next to it are more links for the same route (also in the path window):
+
+- **trace** opens the Trace tool with the route filled in, out and back: from the repeater nearest to you towards the sender and back again. You send it yourself with **Send trace**. Three-byte hashes are shortened to two. The link is hidden when the trace would need more than 32 hops.
+- **map** shows the route on the in-app map. Nodes without a position are missing from it.
+- **analyzer: packet** opens this packet in the CoreScope analyzer. It is there only if one of the analyzer's observers heard it.
+- **analyzer: route** puts the route hashes into the path search on the analyzer's map.
+
+Analyzer links go to `analyzer.meshcore.cz`, or to your own analyzer if that is the repeater source (an `…/api/nodes` address). A long trace may not come back on a lossy mesh.
+
 ## Channels and contacts
 
 **Add channel or contact** creates:
@@ -123,7 +132,9 @@ Choose the source in **Settings → Radio → Repeaters from the web**:
 | Map map.meshcore.io – whole world | all of them |
 | Custom address | everything from your address (confirm with **Use this source**) |
 
-The Czech border is simplified. The Czech network address has not been tested against the live server yet; the source actually used is shown under the buttons.
+Each repeater found that has a position gets a **map** link. It opens the map of the selected source: for the Czech network the map at `analyzer.meshcore.cz` with the node highlighted, for both map.meshcore.io choices the map.meshcore.io map. A custom address of the form `…/api/nodes` opens that analyzer's map, anything else opens map.meshcore.io.
+
+The Czech border is simplified. The source actually used is shown under the buttons.
 
 Changing the source deletes the previously downloaded list. **Delete downloaded list** and **Delete import** remove only those lists. Delete repeaters stored as contacts with bulk deletion in **Settings → Radio-App Management**.
 

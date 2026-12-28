@@ -145,12 +145,16 @@ public sealed class Store : IDisposable
     public Json MessageJson(Row r)
     {
         var paths = Paths(r);
+        // Prvních 8 bajtů otisku obsahu = adresa paketu v analyzeru CoreScope
+        var packet = Db.One("SELECT id, lower(hex(substr(payload_hash, 1, 8))) AS hash FROM raw_packets WHERE message_id = ? LIMIT 1",
+            r.Long("id"));
         var json = new Json(r)
         {
             ["outgoing"] = r.Bool("outgoing"),
             ["paths"] = paths.Count > 0 ? paths : null,
             ["channel_name"] = r.Str("type") == "CHAN" ? Channel(r.Str("conversation_key"))?.StrN("name") : null,
-            ["packet_id"] = Db.One("SELECT id FROM raw_packets WHERE message_id = ? LIMIT 1", r.Long("id"))?.Long("id")
+            ["packet_id"] = packet?.Long("id"),
+            ["packet_hash"] = packet?.StrN("hash")
         };
         return json;
     }

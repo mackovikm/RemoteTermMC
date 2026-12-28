@@ -325,6 +325,8 @@ export interface Message {
   sender_name: string | null;
   channel_name?: string | null;
   packet_id?: number | null;
+  /** Content hash of the received packet as CoreScope analyzers use it */
+  packet_hash?: string | null;
   /** Region scope transport code (uint16) when this arrived via a transport-routed packet. */
   transport_code?: number | null;
   /** Resolved region name for the transport code, if it matched a known region. */
