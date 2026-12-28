@@ -1,0 +1,119 @@
+# Uživatelská příručka
+
+RemoteTerm je webové rozhraní k rádiu MeshCore s firmwarem Companion. Otevřete ho v prohlížeči na adrese `http://ADRESA_ZAŘÍZENÍ:8000`.
+
+## Obrazovka
+
+- **Horní lišta:** stav rádia (Rádio OK, Rádio odpojeno, Rádio pozastaveno…), jméno a veřejný klíč vašeho uzlu, přepínač jazyka **EN / CZ**, vzhledu a **Nastavení**.
+- **Levý panel:** **Nástroje** (Tok paketů, Mapa uzlů, Vizualizace sítě, Trace, Hledání zpráv, Hledač kanálů), Zmínky, Oblíbené, Kanály, Kontakty a Repeatery. Nahoře je hledání a tlačítko pro přidání kanálu nebo kontaktu.
+- **Hlavní část:** vybraná konverzace nebo nástroj.
+
+## Zprávy
+
+1. Vyberte vlevo kanál nebo kontakt.
+2. Napište text do pole dole a stiskněte **Odeslat**.
+
+U odeslané zprávy ukazuje stav, zda byla potvrzena nebo zopakována. U přijaté zprávy, která šla přes repeatery, je řádek `via …`; po kliknutí se zobrazí cesta.
+
+Přímou zprávu lze poslat jen kontaktu, jehož celý klíč už znáte (uzel poslal advert).
+
+### Cesta paketu
+
+Tlačítko **↩ cesta** u příchozí kanálové zprávy vloží do pole pro psaní text `@[odesílatel] N hopy: A > B > C`, zkrácený nejvýše na 133 bajtů. Odešlete ho sami tlačítkem **Odeslat**.
+
+## Kanály a kontakty
+
+Tlačítkem **Přidat kanál nebo kontakt** vytvoříte:
+
+- kontakt (jméno a veřejný klíč o 64 znacích),
+- soukromý kanál (název a klíč),
+- hashtag kanál, i hromadně.
+
+V hlavičce konverzace lze přidat do oblíbených, ztlumit kanál, nastavit vlastní region nebo konverzaci smazat. Kliknutím na avatar otevřete podrobnosti: klíč, směrování, poslední cesty, vzdálenost, telemetrii a blokování.
+
+**Kanály v rádiu:** když jsou obsazené všechny pozice a posíláte do dalšího kanálu, přepíše se **poslední pozice**. Před prvním použitím si kanály z rádia poznamenejte.
+
+## Repeatery
+
+Klikněte na repeater a přihlaste se heslem (nejvýše 15 znaků), nebo jako host. Panely načtete jednotlivě, nebo všechny tlačítkem **Načíst vše**:
+
+- stav (baterie, šum, počty paketů) a čidla,
+- sousedé a seznam oprávnění (ACL),
+- informace o uzlu, nastavení rádia, intervaly advertů, údaje o majiteli, regiony.
+
+Dole je konzole pro textové příkazy. Část panelů vyžaduje přihlášení správce. **Příkazy, které mění nastavení, se provedou hned.** Dotazy jdou přes éter, proto trvají jednotky až desítky sekund a běží vždy jen jeden.
+
+## Trace a hledání cest
+
+- **Trace** v levém panelu: sestavte smyčku z repeaterů a stiskněte **Odeslat trace**. Výsledek ukáže SNR na každém skoku.
+- U kontaktu lze spustit **Přímý trace** a **Hledání cesty**. Nalezená cesta se uloží do kontaktu.
+
+## Mapa a tok paketů
+
+- **Mapa uzlů** ukazuje kontakty s polohou; lze je omezit podle toho, kdy byly naposledy slyšeny. Mapové podklady potřebují internet v prohlížeči.
+- **Vyhledat uzly** na mapě (i v nastavení) hledá přímé sousedy po dobu 8 sekund.
+- **Tok paketů** ukazuje surové pakety se statistikou. Kliknutím otevřete rozbor paketu.
+- **Hledání zpráv** hledá zadaný text ve všech zprávách. Operátory `user:` a `channel:`, které rozhraní nabízí, tato verze serveru zatím neumí.
+
+## Nastavení
+
+| Sekce | Co tam najdete |
+|---|---|
+| Rádio | jméno, parametry rádia, poloha, odpojení a připojení, advert, regiony, export a import konfigurace, repeatery na webu |
+| Místní nastavení | jazyk, vzhled, písmo, jednotky a úpravy rozhraní (platí pro daný prohlížeč) |
+| MQTT a automatizace | v této verzi není k dispozici |
+| Správa rádia a aplikace | sledovaná telemetrie, hromadné mazání kontaktů a další volby aplikace |
+| Databáze | údržba uložených paketů |
+| Statistiky | přehled provozu |
+| O aplikaci | verze |
+
+## Telemetrie
+
+U kontaktu i repeateru ji lze vyžádat ručně; uzel ji musí mít povolenou. Sledované uzly (nejvýše 8 repeaterů a 8 ostatních kontaktů) se sbírají samy v celých hodinách UTC, historie se drží 30 dní. Každý sběr zatěžuje síť, proto volte co nejdelší interval.
+
+## Regiony (flood scope)
+
+Výchozí region a seznam známých regionů nastavíte v **Nastavení → Rádio**. Kanál i kontakt mohou mít vlastní region, `*` znamená bez regionu. U přijaté zprávy se region ukáže, jen pokud byl v seznamu známých už při příjmu. Je potřeba firmware s podporou regionů.
+
+## Repeatery na webu
+
+Jména k hashům v cestě se hledají v tomto pořadí:
+
+1. repeatery v kontaktech rádia,
+2. ručně importovaný seznam, označený `(import)`,
+3. seznam stažený z webu, označený `(web)`.
+
+Když hash v prvních dvou chybí, server si seznam stáhne sám, nejvýše jednou za 6 hodin. Pokud hashi odpovídá víc repeaterů, uvidíte počet shod a do odpovědi půjde hex.
+
+Zdroj zvolíte v **Nastavení → Rádio → Repeatery na webu**:
+
+| Zdroj | Co se uloží |
+|---|---|
+| Česká síť (`analyzer.meshcore.cz`), výchozí | repeatery v ČR a ty bez polohy; při nedostupnosti se použije mapa map.meshcore.io |
+| Mapa map.meshcore.io – jen ČR | repeatery s polohou v ČR |
+| Mapa map.meshcore.io – celý svět | všechny |
+| Vlastní adresa | všechny z vámi zadané adresy (potvrďte **Použít zdroj**) |
+
+Hranice ČR je zjednodušená. Adresa české sítě zatím nebyla ověřena na živém serveru; použitý zdroj je vidět pod tlačítky.
+
+Změna zdroje smaže dříve stažený seznam. **Smazat stažený seznam** a **Smazat import** mažou jen tyto seznamy. Repeatery v kontaktech smažete v **Nastavení → Správa rádia a aplikace**, hromadným mazáním.
+
+Importovat lze:
+
+- soubor z adresy `https://map.meshcore.io/api/v1/nodes?binary=1&short=1`,
+- JSON se seznamem uzlů (`public_key`, `name`, `type`),
+- textový soubor, na každém řádku `veřejný_klíč;název` (klíč o 64 znacích).
+
+Berou se jen repeatery. Nový import nahradí předchozí.
+
+## Když něco nefunguje
+
+| Potíž | Co zkontrolovat |
+|---|---|
+| Rádio odpojeno nebo se stále inicializuje | napájení, správný port v `MESHCORE_SERIAL_PORT`, zda port nedrží jiný program |
+| Místo jména repeateru je jen hex | repeater není v kontaktech ani v seznamech, nebo mu hex odpovídá víckrát |
+| Po aktualizaci vypadá web postaru | obnovte stránku klávesami Ctrl+F5 |
+
+## Co tato verze neumí
+
+Room servery, boty, MQTT a Home Assistant, push notifikace, práci s privátním klíčem pro dodatečné dešifrování přímých zpráv a připojení přes BLE nebo TCP.

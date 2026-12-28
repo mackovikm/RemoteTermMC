@@ -1,0 +1,2 @@
+import{c as e,n as t}from"./jsx-runtime--xlxkTSU.js";var n=e(t(),1);function r(e,t=550){let[r,i]=(0,n.useState)(!1);return(0,n.useEffect)(()=>{if(!e){i(!1);return}let n=window.setTimeout(()=>i(!0),t);return()=>window.clearTimeout(n)},[e,t]),r}export{r as t};
+//# sourceMappingURL=useEntranceSettled-DAb6Gfs0.js.map

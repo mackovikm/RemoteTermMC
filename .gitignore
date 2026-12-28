@@ -1,0 +1,24 @@
+# sestavení
+bin/
+obj/
+publish*/
+web/node_modules/
+web/dist/
+
+# Visual Studio a místní nastavení
+.vs/
+*.user
+*.suo
+# profily publikování obsahují adresu serveru a zašifrované heslo
+*.sshpub.json
+src/RemoteTerm/Properties/PublishProfiles/
+
+# data: zprávy, kontakty, klíče kanálů
+/data/
+*.db
+*.db-shm
+*.db-wal
+
+# ostatní
+/_stare/
+/MeshCore/

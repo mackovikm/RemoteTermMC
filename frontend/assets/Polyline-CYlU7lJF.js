@@ -1,0 +1,2 @@
+import{c as e}from"./jsx-runtime--xlxkTSU.js";import{a as t,c as n,d as r,s as i}from"./leaflet-BhtSnKJz.js";var a=e(n(),1),o=t(function({positions:e,...t},n){let o=new a.Polyline(e,t);return i(o,r(n,{overlayContainer:o}))},function(e,t,n){t.positions!==n.positions&&e.setLatLngs(t.positions)});export{o as t};
+//# sourceMappingURL=Polyline-CYlU7lJF.js.map

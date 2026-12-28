@@ -1,0 +1,334 @@
+---
+title: "RemoteTerm MeshCore – documentation"
+lang: en
+---
+
+# User guide
+
+RemoteTerm is a web interface for a MeshCore radio running Companion firmware. Open it in a browser at `http://DEVICE_ADDRESS:8000`.
+
+## The screen
+
+- **Top bar:** radio status (Radio OK, Radio Disconnected, Radio Paused…), your node's name and public key, the **EN / CZ** language switch, the theme switch and **Settings**.
+- **Sidebar:** **Tools** (Packet Feed, Node Map, Mesh Visualizer, Trace, Message Search, Channel Finder), Mentions, Favorites, Channels, Contacts and Repeaters. At the top are the search box and the button to add a channel or contact.
+- **Main area:** the selected conversation or tool.
+
+## Messages
+
+1. Pick a channel or contact in the sidebar.
+2. Type in the box at the bottom and press **Send**.
+
+A sent message shows whether it was acknowledged or repeated. A received message that travelled through repeaters has a `via …` line; click it to see the path.
+
+You can send a direct message only to a contact whose full key you know (the node has advertised).
+
+### Packet path
+
+The **↩ path** button on an incoming channel message puts `@[sender] N hops: A > B > C` into the message box, cut to at most 133 bytes. You send it yourself with **Send**.
+
+## Channels and contacts
+
+**Add channel or contact** creates:
+
+- a contact (name and 64-character public key),
+- a private channel (name and key),
+- a hashtag channel, also in bulk.
+
+From the conversation header you can favorite it, mute a channel, set a regional override or delete it. Click the avatar for details: key, routing, recent paths, distance, telemetry and blocking.
+
+**Channels on the radio:** when every slot is taken and you send to another channel, the **last slot** is overwritten. Note down your radio's channels before first use.
+
+## Repeaters
+
+Click a repeater and log in with its password (15 characters at most) or as a guest. Load panels one by one, or all with **Load All**:
+
+- status (battery, noise, packet counts) and sensors,
+- neighbors and the access list (ACL),
+- node info, radio settings, advert intervals, owner info, regions.
+
+At the bottom is a console for text commands. Some panels need an admin login. **Commands that change settings take effect immediately.** Requests travel over the air, so they take seconds to tens of seconds and only one runs at a time.
+
+## Trace and path discovery
+
+- **Trace** in the sidebar: build a loop of repeaters and press **Send trace**. The result shows SNR for every hop.
+- A contact offers **Direct Trace** and **Path Discovery**. A discovered path is saved to the contact.
+
+## Map and packet feed
+
+- **Node Map** shows contacts that have a position; you can filter them by when they were last heard. Map tiles need internet access in the browser.
+- **Discover nodes** on the map (also in Settings) listens for direct neighbors for 8 seconds.
+- **Packet Feed** shows raw packets with statistics. Click a packet to analyze it.
+- **Message Search** looks for the text you type in all messages. The `user:` and `channel:` operators the interface mentions are not yet supported by this server.
+
+## Settings
+
+| Section | What is there |
+|---|---|
+| Radio | name, radio parameters, location, disconnect and reconnect, advertising, regions, config export and import, repeaters from the web |
+| Local Configuration | language, theme, font, units and UI tweaks (per browser) |
+| MQTT & Automation | not available in this version |
+| Radio-App Management | tracked telemetry, bulk contact deletion and other application options |
+| Database | maintenance of stored packets |
+| Statistics | traffic overview |
+| About | version |
+
+## Telemetry
+
+You can request it by hand from a contact or repeater; the node must allow it. Tracked nodes (up to 8 repeaters and 8 other contacts) are polled on the hour (UTC), and history is kept for 30 days. Every poll loads the network, so choose the longest interval you can.
+
+## Regions (flood scope)
+
+Set the default region and the list of known regions in **Settings → Radio**. A channel or contact can have its own region; `*` means none. A received message shows its region only if the region was already in the known list when it arrived. The firmware must support regions.
+
+## Repeaters from the web
+
+Names for path hashes are looked up in this order:
+
+1. repeaters in the radio's contacts,
+2. your imported list, marked `(import)`,
+3. the list downloaded from the web, marked `(web)`.
+
+If a hash is missing from the first two, the server downloads the list itself, at most once every 6 hours. If several repeaters match a hash, you see the number of matches and the reply uses the hex.
+
+Choose the source in **Settings → Radio → Repeaters from the web**:
+
+| Source | What is stored |
+|---|---|
+| Czech network (`analyzer.meshcore.cz`), default | repeaters in Czechia and those without a position; falls back to the map.meshcore.io map |
+| Map map.meshcore.io – Czechia only | repeaters positioned in Czechia |
+| Map map.meshcore.io – whole world | all of them |
+| Custom address | everything from your address (confirm with **Use this source**) |
+
+The Czech border is simplified. The Czech network address has not been tested against the live server yet; the source actually used is shown under the buttons.
+
+Changing the source deletes the previously downloaded list. **Delete downloaded list** and **Delete import** remove only those lists. Delete repeaters stored as contacts with bulk deletion in **Settings → Radio-App Management**.
+
+You can import:
+
+- the file from `https://map.meshcore.io/api/v1/nodes?binary=1&short=1`,
+- JSON with a list of nodes (`public_key`, `name`, `type`),
+- a text file with `public_key;name` on each line (64-character key).
+
+Only repeaters are taken. A new import replaces the previous one.
+
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| Radio disconnected or initializing forever | power, the port in `MESHCORE_SERIAL_PORT`, another program holding the port |
+| A repeater shows as hex instead of a name | it is not in your contacts or lists, or the hex matches more than one |
+| The web looks old after an update | reload with Ctrl+F5 |
+
+## Not in this version
+
+Room servers, bots, MQTT and Home Assistant, push notifications, private-key handling for decrypting past direct messages, and BLE or TCP connections.
+
+# Installation and operation
+
+This is a C# port of the RemoteTerm server (originally Python). The web interface is the original one, extended and already built in the `frontend` folder. The radio connects over a serial line: USB, or the board's UART (`/dev/ttyS4` on Rock Pi). It runs on Linux (Rock Pi 4A+) and Windows and uses no NuGet packages.
+
+## What has been verified
+
+- **On real hardware (stage 1):** Rock Pi 4A+ (ARM64), radio on UART `/dev/ttyS4` – the program connects and runs.
+- **Against a simulated radio only:** repeater management, telemetry, trace, path and node discovery, regions, and later additions.
+- Built and tried on Linux (x64) with .NET 8.
+- **Not verified:** a .NET 9 build in the development environment, Windows, the real MeshCore map and Czech network servers.
+
+## .NET version
+
+The project targets .NET 9 as requested. .NET 9 support ended on 10 November 2026, so it gets no security fixes. .NET 10 (LTS) is recommended: change `net9.0` to `net10.0` in `src/RemoteTerm/RemoteTerm.csproj`.
+
+## Rock Pi 4A+ (Linux ARM64)
+
+### 1. Publish on a Windows PC
+
+With a self-contained publish the Rock Pi needs no .NET. In the project root:
+
+```
+dotnet publish src/RemoteTerm -c Release -r linux-arm64 --self-contained -o publish
+```
+
+The first publish downloads runtime packages from the internet. Copy the contents of `publish` to `/opt/meshcore` on the Rock Pi.
+
+#### Publishing from Visual Studio (Publish SSH)
+
+| Field | Value |
+|---|---|
+| Project | RemoteTerm |
+| Host | your Rock Pi address |
+| Port | `22` |
+| User | `root` |
+| Remote path | `/opt/meshcore` |
+| Command after upload | `chmod +x /opt/meshcore/RemoteTerm && systemctl restart meshcore` |
+| Delete existing files at target | **unchecked** |
+| Configuration | Release |
+| Target runtime (RID) | `linux-arm64` |
+| Self-contained | on |
+
+**Never enable deleting files at the target:** the database is in `/opt/meshcore/data`. Before the first publish, complete steps 2, 4 and 5 so the `meshcore` user and service exist.
+
+### 2. Prepare the Rock Pi
+
+```
+sudo apt install libsqlite3-0
+sudo useradd --system --groups dialout meshcore
+sudo mkdir -p /opt/meshcore/data
+sudo chown -R meshcore /opt/meshcore
+sudo chmod +x /opt/meshcore/RemoteTerm
+```
+
+### 3. Serial port
+
+Choose one option and use its port name instead of `PORT_NAME`.
+
+**UART (`/dev/ttyS4`).** Wire a radio with serial Companion firmware to UART4: radio TX to board RX, radio RX to board TX, plus common ground, 3.3 V levels. Check that UART4 is enabled with `ls -l /dev/ttyS4`. Auto-detection does not find a UART, so `MESHCORE_SERIAL_PORT=/dev/ttyS4` is required. Only one program may use the port; `sudo fuser -v /dev/ttyS4` shows who holds it.
+
+**USB.** Find the stable name with `ls -l /dev/serial/by-id/`.
+
+### 4. Test run
+
+```
+cd /opt/meshcore
+sudo -u meshcore env MESHCORE_SERIAL_PORT=PORT_NAME ./RemoteTerm
+```
+
+Open `http://ROCKPI_ADDRESS:8000`. Stop with Ctrl+C.
+
+### 5. Start automatically
+
+Create `/etc/systemd/system/meshcore.service`:
+
+```
+[Unit]
+Description=RemoteTerm MeshCore
+After=network.target
+
+[Service]
+User=meshcore
+SupplementaryGroups=dialout
+WorkingDirectory=/opt/meshcore
+Environment=MESHCORE_SERIAL_PORT=PORT_NAME
+ExecStart=/opt/meshcore/RemoteTerm
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+```
+
+Then:
+
+```
+sudo systemctl daemon-reload
+sudo systemctl enable --now meshcore
+journalctl -u meshcore -f
+```
+
+### 6. Update to a new version
+
+Publish again. If you copy by hand: stop the service, copy the new files to `/opt/meshcore` keeping the `data` folder, then:
+
+```
+sudo chown -R meshcore /opt/meshcore
+sudo chmod +x /opt/meshcore/RemoteTerm
+sudo systemctl start meshcore
+```
+
+Afterwards reload the page with Ctrl+F5.
+
+## Windows
+
+You need the .NET SDK. In the project root, in PowerShell:
+
+```
+dotnet publish src/RemoteTerm -c Release -o publish-win
+$env:MESHCORE_SERIAL_PORT = "COM5"
+cd publish-win
+.\RemoteTerm.exe
+```
+
+The port number is in Device Manager under Ports (COM & LPT). Without it the program tries to find the port. Then open `http://localhost:8000`.
+
+## Settings (environment variables)
+
+| Variable | Meaning |
+|---|---|
+| `MESHCORE_SERIAL_PORT` | Serial port. Auto-detected when empty. |
+| `MESHCORE_SERIAL_BAUDRATE` | Line speed, default 115200. |
+| `MESHCORE_DATABASE_PATH` | Database file, default `data/meshcore.db` relative to the working folder. |
+| `MESHCORE_LOG_LEVEL` | `Debug`, `Warning` or `Error`; otherwise `Information`. |
+| `MESHCORE_BASIC_AUTH_USERNAME`, `MESHCORE_BASIC_AUTH_PASSWORD` | Web login. Set both or neither. |
+| `MESHCORE_FRONTEND_DIR` | Another folder with the web interface. |
+| `MESHCORE_DOCS_DIR` | Another folder with the documentation. |
+| `MESHCORE_MAP_AUTO` | `0` turns off automatic repeater list downloads. |
+| `MESHCORE_MAP_URL`, `MESHCORE_CZ_URL` | Addresses of the official map and the Czech network. |
+| `ASPNETCORE_URLS` | Address and port, default `http://0.0.0.0:8000`. |
+
+**Warning:** by default the web is open to everyone on your network without a password. Set the login variables and do not expose the port to the internet. Basic authentication over HTTP sends the password unencrypted.
+
+## Trying it without a radio (Linux only)
+
+`python3 tools/fake_radio.py` creates a simulated radio at `/tmp/ttyMeshFake` (needs `pycryptodome`). Start the program with `MESHCORE_SERIAL_PORT=/tmp/ttyMeshFake`.
+
+## Upgrading the database
+
+The database is **not compatible** with the original Python application. A database from an earlier .NET stage is extended automatically on first start.
+
+# For developers
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `src/RemoteTerm` | C# server (ASP.NET Core, SQLite, no NuGet packages) |
+| `web` | web interface sources (React, TypeScript) |
+| `frontend` | built web, copied with the program |
+| `docs` | documentation (`cs`, `en`), copied with the program |
+| `tools` | simulated radio and documentation build |
+
+## Changing the web interface
+
+You need Node.js 22.12 or newer.
+
+```
+cd web
+npm ci
+npm run build
+```
+
+Then replace the `frontend` folder with the contents of `web/dist`. On Windows:
+
+```
+robocopy dist ..\frontend /MIR
+```
+
+Web tests: `npm run test:run`.
+
+## Translations
+
+The key is the English text in `tr('...')`; the Czech translation is in `web/src/i18n/cs.ts`. Rebuild the web after editing.
+
+## Documentation
+
+The sources are in `docs/cs` and `docs/en`. **Update both languages with every feature change.** The **Documentation** page reads these files from the server, so editing text needs no web build, only a publish.
+
+The combined files `NAVOD.md`, `NAVOD.docx`, `MANUAL.md` and `MANUAL.docx` are generated by a script (needs Python, plus pandoc for DOCX):
+
+```
+python3 tools/build_docs.py
+```
+
+## API
+
+| Address | Returns |
+|---|---|
+| `GET /api/health` | radio status |
+| `GET /api/docs?lang=en` | list of documents |
+| `GET /api/docs/{lang}/{name}` | a document in Markdown |
+| `/api/ws` | WebSocket with events for the web |
+
+Other addresses under `/api` follow the original application. Features not ported return 501.
+
+## License
+
+Based on Remote-Terminal-for-MeshCore (Jack Kingsman); the MIT license is in `LICENSE.md`.

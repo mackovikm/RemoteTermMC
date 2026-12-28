@@ -1,0 +1,119 @@
+# User guide
+
+RemoteTerm is a web interface for a MeshCore radio running Companion firmware. Open it in a browser at `http://DEVICE_ADDRESS:8000`.
+
+## The screen
+
+- **Top bar:** radio status (Radio OK, Radio Disconnected, Radio Paused…), your node's name and public key, the **EN / CZ** language switch, the theme switch and **Settings**.
+- **Sidebar:** **Tools** (Packet Feed, Node Map, Mesh Visualizer, Trace, Message Search, Channel Finder), Mentions, Favorites, Channels, Contacts and Repeaters. At the top are the search box and the button to add a channel or contact.
+- **Main area:** the selected conversation or tool.
+
+## Messages
+
+1. Pick a channel or contact in the sidebar.
+2. Type in the box at the bottom and press **Send**.
+
+A sent message shows whether it was acknowledged or repeated. A received message that travelled through repeaters has a `via …` line; click it to see the path.
+
+You can send a direct message only to a contact whose full key you know (the node has advertised).
+
+### Packet path
+
+The **↩ path** button on an incoming channel message puts `@[sender] N hops: A > B > C` into the message box, cut to at most 133 bytes. You send it yourself with **Send**.
+
+## Channels and contacts
+
+**Add channel or contact** creates:
+
+- a contact (name and 64-character public key),
+- a private channel (name and key),
+- a hashtag channel, also in bulk.
+
+From the conversation header you can favorite it, mute a channel, set a regional override or delete it. Click the avatar for details: key, routing, recent paths, distance, telemetry and blocking.
+
+**Channels on the radio:** when every slot is taken and you send to another channel, the **last slot** is overwritten. Note down your radio's channels before first use.
+
+## Repeaters
+
+Click a repeater and log in with its password (15 characters at most) or as a guest. Load panels one by one, or all with **Load All**:
+
+- status (battery, noise, packet counts) and sensors,
+- neighbors and the access list (ACL),
+- node info, radio settings, advert intervals, owner info, regions.
+
+At the bottom is a console for text commands. Some panels need an admin login. **Commands that change settings take effect immediately.** Requests travel over the air, so they take seconds to tens of seconds and only one runs at a time.
+
+## Trace and path discovery
+
+- **Trace** in the sidebar: build a loop of repeaters and press **Send trace**. The result shows SNR for every hop.
+- A contact offers **Direct Trace** and **Path Discovery**. A discovered path is saved to the contact.
+
+## Map and packet feed
+
+- **Node Map** shows contacts that have a position; you can filter them by when they were last heard. Map tiles need internet access in the browser.
+- **Discover nodes** on the map (also in Settings) listens for direct neighbors for 8 seconds.
+- **Packet Feed** shows raw packets with statistics. Click a packet to analyze it.
+- **Message Search** looks for the text you type in all messages. The `user:` and `channel:` operators the interface mentions are not yet supported by this server.
+
+## Settings
+
+| Section | What is there |
+|---|---|
+| Radio | name, radio parameters, location, disconnect and reconnect, advertising, regions, config export and import, repeaters from the web |
+| Local Configuration | language, theme, font, units and UI tweaks (per browser) |
+| MQTT & Automation | not available in this version |
+| Radio-App Management | tracked telemetry, bulk contact deletion and other application options |
+| Database | maintenance of stored packets |
+| Statistics | traffic overview |
+| About | version |
+
+## Telemetry
+
+You can request it by hand from a contact or repeater; the node must allow it. Tracked nodes (up to 8 repeaters and 8 other contacts) are polled on the hour (UTC), and history is kept for 30 days. Every poll loads the network, so choose the longest interval you can.
+
+## Regions (flood scope)
+
+Set the default region and the list of known regions in **Settings → Radio**. A channel or contact can have its own region; `*` means none. A received message shows its region only if the region was already in the known list when it arrived. The firmware must support regions.
+
+## Repeaters from the web
+
+Names for path hashes are looked up in this order:
+
+1. repeaters in the radio's contacts,
+2. your imported list, marked `(import)`,
+3. the list downloaded from the web, marked `(web)`.
+
+If a hash is missing from the first two, the server downloads the list itself, at most once every 6 hours. If several repeaters match a hash, you see the number of matches and the reply uses the hex.
+
+Choose the source in **Settings → Radio → Repeaters from the web**:
+
+| Source | What is stored |
+|---|---|
+| Czech network (`analyzer.meshcore.cz`), default | repeaters in Czechia and those without a position; falls back to the map.meshcore.io map |
+| Map map.meshcore.io – Czechia only | repeaters positioned in Czechia |
+| Map map.meshcore.io – whole world | all of them |
+| Custom address | everything from your address (confirm with **Use this source**) |
+
+The Czech border is simplified. The Czech network address has not been tested against the live server yet; the source actually used is shown under the buttons.
+
+Changing the source deletes the previously downloaded list. **Delete downloaded list** and **Delete import** remove only those lists. Delete repeaters stored as contacts with bulk deletion in **Settings → Radio-App Management**.
+
+You can import:
+
+- the file from `https://map.meshcore.io/api/v1/nodes?binary=1&short=1`,
+- JSON with a list of nodes (`public_key`, `name`, `type`),
+- a text file with `public_key;name` on each line (64-character key).
+
+Only repeaters are taken. A new import replaces the previous one.
+
+## Troubleshooting
+
+| Problem | What to check |
+|---|---|
+| Radio disconnected or initializing forever | power, the port in `MESHCORE_SERIAL_PORT`, another program holding the port |
+| A repeater shows as hex instead of a name | it is not in your contacts or lists, or the hex matches more than one |
+| The web looks old after an update | reload with Ctrl+F5 |
+
+## Not in this version
+
+Room servers, bots, MQTT and Home Assistant, push notifications, private-key handling for decrypting past direct messages, and BLE or TCP connections.

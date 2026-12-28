@@ -1,0 +1,656 @@
+import { useState, useEffect, useRef } from 'react';
+import { Checkbox } from '../ui/checkbox';
+import { Input } from '../ui/input';
+import { Label } from '../ui/label';
+import { Button } from '../ui/button';
+import { Separator } from '../ui/separator';
+import { toast } from '../ui/sonner';
+import { api } from '../../api';
+import { formatTime } from '../../utils/messageParser';
+import { lppDisplayUnit } from '../repeater/repeaterPaneShared';
+import { useDistanceUnit } from '../../contexts/DistanceUnitContext';
+import { BulkDeleteContactsModal } from './BulkDeleteContactsModal';
+import type {
+  AppSettings,
+  AppSettingsUpdate,
+  Contact,
+  TelemetryHistoryEntry,
+  TelemetrySchedule,
+} from '../../types';
+import { tr } from '../../i18n';
+
+const LLM_PROVIDERS: Record<
+  AppSettings['llm_provider'],
+  { label: string; url: string; model: string }
+> = {
+  ollama: { label: tr("Ollama"), url: 'http://localhost:11434', model: 'phi3:mini' },
+  openai: { label: tr("OpenAI or compatible"), url: 'https://api.openai.com/v1', model: 'gpt-5-mini' },
+  anthropic: { label: tr("Anthropic"), url: 'https://api.anthropic.com', model: 'claude-opus-5-5' },
+};
+
+export function SettingsRadioAppSection({
+  appSettings,
+  onSaveAppSettings,
+  blockedKeys = [],
+  blockedNames = [],
+  onToggleBlockedKey,
+  onToggleBlockedName,
+  contacts = [],
+  onBulkDeleteContacts,
+  trackedTelemetryRepeaters = [],
+  onToggleTrackedTelemetry,
+  trackedTelemetryContacts = [],
+  onToggleTrackedTelemetryContact,
+  className,
+}: {
+  appSettings: AppSettings;
+  onSaveAppSettings: (update: AppSettingsUpdate) => Promise<void>;
+  blockedKeys?: string[];
+  blockedNames?: string[];
+  onToggleBlockedKey?: (key: string) => void;
+  onToggleBlockedName?: (name: string) => void;
+  contacts?: Contact[];
+  onBulkDeleteContacts?: (deletedKeys: string[]) => void;
+  trackedTelemetryRepeaters?: string[];
+  onToggleTrackedTelemetry?: (publicKey: string) => Promise<void>;
+  trackedTelemetryContacts?: string[];
+  onToggleTrackedTelemetryContact?: (publicKey: string) => Promise<void>;
+  className?: string;
+}) {
+  const { distanceUnit } = useDistanceUnit();
+  const [discoveryBlockedTypes, setDiscoveryBlockedTypes] = useState<number[]>([]);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  const [latestTelemetry, setLatestTelemetry] = useState<
+    Record<string, TelemetryHistoryEntry | null>
+  >({});
+  const telemetryFetchedRef = useRef(false);
+
+  const [latestContactTelemetry, setLatestContactTelemetry] = useState<
+    Record<string, TelemetryHistoryEntry | null>
+  >({});
+  const contactTelemetryFetchedRef = useRef(false);
+
+  const [schedule, setSchedule] = useState<TelemetrySchedule | null>(null);
+  const [intervalDraft, setIntervalDraft] = useState<number>(appSettings.telemetry_interval_hours);
+  const [ollamaUrlDraft, setOllamaUrlDraft] = useState(appSettings.ollama_base_url);
+  const [ollamaModelDraft, setOllamaModelDraft] = useState(appSettings.ollama_model);
+  const [corescopeDraft, setCorescopeDraft] = useState(appSettings.reach_corescope_url);
+  const [llmKeyDraft, setLlmKeyDraft] = useState('');
+  const llmProvider = LLM_PROVIDERS[appSettings.llm_provider] ?? LLM_PROVIDERS.ollama;
+
+  const saveChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    setDiscoveryBlockedTypes(appSettings.discovery_blocked_types ?? []);
+    setIntervalDraft(appSettings.telemetry_interval_hours);
+    setOllamaUrlDraft(appSettings.ollama_base_url);
+    setOllamaModelDraft(appSettings.ollama_model);
+    setCorescopeDraft(appSettings.reach_corescope_url);
+  }, [appSettings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getTelemetrySchedule()
+      .then((s) => {
+        if (!cancelled) setSchedule(s);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    trackedTelemetryRepeaters.length,
+    trackedTelemetryContacts.length,
+    appSettings.telemetry_interval_hours,
+    appSettings.telemetry_routed_hourly,
+  ]);
+
+  useEffect(() => {
+    if (trackedTelemetryRepeaters.length === 0 || telemetryFetchedRef.current) return;
+    telemetryFetchedRef.current = true;
+    let cancelled = false;
+    const fetches = trackedTelemetryRepeaters.map((key) =>
+      api.repeaterTelemetryHistory(key).then(
+        (history) => [key, history.length > 0 ? history[history.length - 1] : null] as const,
+        () => [key, null] as const
+      )
+    );
+    Promise.all(fetches).then((entries) => {
+      if (cancelled) return;
+      setLatestTelemetry(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [trackedTelemetryRepeaters]);
+
+  useEffect(() => {
+    if (trackedTelemetryContacts.length === 0 || contactTelemetryFetchedRef.current) return;
+    contactTelemetryFetchedRef.current = true;
+    let cancelled = false;
+    const fetches = trackedTelemetryContacts.map((key) =>
+      api.contactTelemetryHistory(key).then(
+        (history) => [key, history.length > 0 ? history[history.length - 1] : null] as const,
+        () => [key, null] as const
+      )
+    );
+    Promise.all(fetches).then((entries) => {
+      if (cancelled) return;
+      setLatestContactTelemetry(Object.fromEntries(entries));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [trackedTelemetryContacts]);
+
+  const persistAppSettings = (update: AppSettingsUpdate, revert: () => void): Promise<void> => {
+    const chained = saveChainRef.current.then(async () => {
+      try {
+        await onSaveAppSettings(update);
+      } catch (err) {
+        console.error('Failed to save radio-app settings:', err);
+        revert();
+        toast.error(tr("Failed to save setting"), {
+          description: err instanceof Error ? err.message : tr("Unknown error"),
+        });
+      }
+    });
+    saveChainRef.current = chained;
+    return chained;
+  };
+
+  return (
+    <div className={className}>
+      {/* ── Tracked Repeater Telemetry ── */}
+      <div className="space-y-3">
+        <h3 className="text-base font-semibold tracking-tight">{tr("Tracked Repeater Telemetry")}</h3>
+        <p className="text-[0.8125rem] text-muted-foreground">{tr("Repeaters opted into automatic telemetry collection are polled on a scheduled interval. To limit mesh traffic, the app caps telemetry at 24 checks per day across all tracked repeaters — so fewer tracked repeaters allows shorter intervals, and more tracked repeaters forces longer ones. Up to")}{" "}{schedule?.max_tracked ?? 8}{" "}{tr("repeaters may be tracked at once (")}{trackedTelemetryRepeaters.length} / {schedule?.max_tracked ?? 8}{" "}{tr("slots used).")}</p>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="telemetry-interval" className="text-sm">{tr("Collection interval")}</Label>
+          <div className="flex items-center gap-2">
+            <select
+              id="telemetry-interval"
+              value={intervalDraft}
+              onChange={(e) => {
+                const nextValue = Number(e.target.value);
+                if (!Number.isFinite(nextValue) || nextValue === intervalDraft) return;
+                const prevValue = intervalDraft;
+                setIntervalDraft(nextValue);
+                void persistAppSettings({ telemetry_interval_hours: nextValue }, () =>
+                  setIntervalDraft(prevValue)
+                );
+              }}
+              className="h-9 px-3 rounded-md border border-input bg-background text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            >
+              {(schedule?.options ?? [1, 2, 3, 4, 6, 8, 12, 24]).map((hrs) => (
+                <option key={hrs} value={hrs}>{tr('Every {hrs} h ({checks}× per day)', { hrs, checks: Math.floor(24 / hrs) })}
+                </option>
+              ))}
+            </select>
+          </div>
+          {schedule && schedule.effective_hours !== schedule.preferred_hours && (
+            <p className="text-xs text-warning">{tr("Saved preference is")}{" "}{schedule.preferred_hours}{" "}{tr("hour")}{schedule.preferred_hours === 1 ? '' : 's'}{tr(", but the scheduler is using")}{' '}
+              {schedule.effective_hours}{" "}{tr("hours because")}{" "}{schedule.tracked_count}{" "}{tr("repeater")}{schedule.tracked_count === 1 ? '' : 's'}{' '}
+              {schedule.tracked_count === 1 ? tr("is") : tr("are")}{" "}{tr("tracked. Your preference will be restored if you drop back to a supported count.")}</p>
+          )}
+        </div>
+
+        <label className="flex items-start gap-2 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={appSettings.telemetry_routed_hourly}
+            onChange={() => {
+              const next = !appSettings.telemetry_routed_hourly;
+              void persistAppSettings({ telemetry_routed_hourly: next }, () => {});
+            }}
+            className="w-4 h-4 rounded border-input accent-primary mt-0.5"
+          />
+          <div>
+            <span className="text-sm">{tr("Poll direct/routed-path repeaters hourly")}</span>
+            <p className="text-[0.8125rem] text-muted-foreground">{tr("When enabled, tracked repeaters with a direct or routed path (not flood) are polled every hour instead of on the scheduled interval above. Flood-only repeaters still follow the normal schedule.")}</p>
+          </div>
+        </label>
+
+        {schedule?.next_run_at != null && (
+          <p className="text-xs text-muted-foreground">
+            {schedule.routed_hourly ? tr("Next flood run at") : tr("Next run at")}{' '}
+            {formatTime(schedule.next_run_at)}{" "}{tr("(UTC top of hour).")}</p>
+        )}
+        {schedule?.next_routed_run_at != null && (
+          <p className="text-xs text-muted-foreground">{tr("Next direct/routed run at")}{" "}{formatTime(schedule.next_routed_run_at)}{" "}{tr("(UTC top of hour).")}</p>
+        )}
+
+        {trackedTelemetryRepeaters.length === 0 ? (
+          <p className="text-sm text-muted-foreground italic">{tr("No repeaters are being tracked. Enable tracking from a repeater's dashboard.")}</p>
+        ) : (
+          <div className="space-y-2">
+            {trackedTelemetryRepeaters.map((key) => {
+              const contact = contacts.find((c) => c.public_key === key);
+              const displayName = contact?.name ?? key.slice(0, 12);
+              const routeSource = contact?.effective_route_source ?? 'flood';
+              const hasRealPath =
+                contact?.effective_route != null && contact.effective_route.path_len >= 0;
+              const routeLabel = !hasRealPath
+                ? 'flood'
+                : routeSource === 'override'
+                  ? 'routed'
+                  : routeSource === 'direct'
+                    ? 'direct'
+                    : 'flood';
+              const routeColor = hasRealPath
+                ? 'text-primary bg-primary/10'
+                : 'text-muted-foreground bg-muted';
+              const snap = latestTelemetry[key];
+              const d = snap?.data;
+              return (
+                <div key={key} className="rounded-md border border-border px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <span className="text-sm truncate block">{displayName}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[0.625rem] text-muted-foreground font-mono">
+                          {key.slice(0, 12)}
+                        </span>
+                        <span
+                          className={`text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium ${routeColor}`}
+                        >
+                          {routeLabel}
+                        </span>
+                      </div>
+                    </div>
+                    {onToggleTrackedTelemetry && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onToggleTrackedTelemetry(key)}
+                        className="h-7 text-xs flex-shrink-0 text-destructive hover:text-destructive"
+                      >{tr("Remove")}</Button>
+                    )}
+                  </div>
+                  {d ? (
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.625rem] text-muted-foreground">
+                      <span>{d.battery_volts?.toFixed(2)}V</span>
+                      <span>{tr("noise")}{" "}{d.noise_floor_dbm} dBm</span>
+                      <span>{tr("rx")}{" "}{d.packets_received != null ? d.packets_received.toLocaleString() : '?'}
+                      </span>
+                      <span>{tr("tx")}{" "}{d.packets_sent != null ? d.packets_sent.toLocaleString() : '?'}
+                      </span>
+                      {d.lpp_sensors?.map((s) => {
+                        const display = lppDisplayUnit(s.type_name, s.value, distanceUnit);
+                        const val =
+                          typeof display.value === 'number'
+                            ? display.value % 1 === 0
+                              ? display.value
+                              : display.value.toFixed(1)
+                            : display.value;
+                        const label = s.type_name.charAt(0).toUpperCase() + s.type_name.slice(1);
+                        return (
+                          <span key={`${s.type_name}-${s.channel}`}>
+                            {label} {val}
+                            {display.unit ? ` ${display.unit}` : ''}
+                          </span>
+                        );
+                      })}
+                      <span className="ml-auto">{tr("checked")}{" "}{formatTime(snap.timestamp)}</span>
+                    </div>
+                  ) : snap === null ? (
+                    <div className="mt-1 text-[0.625rem] text-muted-foreground italic">{tr("No telemetry recorded yet")}</div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <Separator />
+
+      {/* ── Tracked Contact Telemetry ── */}
+      <div className="space-y-3">
+        <h3 className="text-base font-semibold tracking-tight">{tr("Tracked Contact Telemetry")}</h3>
+        <p className="text-[0.8125rem] text-muted-foreground">{tr("Non-repeater contacts (companions, rooms, sensors) can also be tracked for periodic LPP telemetry collection (battery, sensors, GPS). Up to 8 contacts may be tracked. The daily check ceiling is shared with tracked repeaters — adding contacts may clamp the interval upward.")}</p>
+
+        {trackedTelemetryContacts.length === 0 ? (
+          <p className="text-sm text-muted-foreground italic">{tr("No contacts are being tracked. Enable tracking from a contact's info pane.")}</p>
+        ) : (
+          <div className="space-y-2">
+            {trackedTelemetryContacts.map((key) => {
+              const contact = contacts.find((c) => c.public_key === key);
+              const displayName = contact?.name ?? key.slice(0, 12);
+              const routeSource = contact?.effective_route_source ?? 'flood';
+              const hasRealPath =
+                contact?.effective_route != null && contact.effective_route.path_len >= 0;
+              const routeLabel = !hasRealPath
+                ? 'flood'
+                : routeSource === 'override'
+                  ? 'routed'
+                  : routeSource === 'direct'
+                    ? 'direct'
+                    : 'flood';
+              const routeColor = hasRealPath
+                ? 'text-primary bg-primary/10'
+                : 'text-muted-foreground bg-muted';
+              const snap = latestContactTelemetry[key];
+              const d = snap?.data;
+              return (
+                <div key={key} className="rounded-md border border-border px-3 py-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <span className="text-sm truncate block">{displayName}</span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[0.625rem] text-muted-foreground font-mono">
+                          {key.slice(0, 12)}
+                        </span>
+                        <span
+                          className={`text-[0.625rem] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium ${routeColor}`}
+                        >
+                          {routeLabel}
+                        </span>
+                      </div>
+                    </div>
+                    {onToggleTrackedTelemetryContact && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onToggleTrackedTelemetryContact(key)}
+                        className="h-7 text-xs flex-shrink-0 text-destructive hover:text-destructive"
+                      >{tr("Remove")}</Button>
+                    )}
+                  </div>
+                  {d ? (
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[0.625rem] text-muted-foreground">
+                      {d.lpp_sensors?.map((s) => {
+                        if (typeof s.value !== 'number') return null;
+                        const display = lppDisplayUnit(s.type_name, s.value, distanceUnit);
+                        const val =
+                          typeof display.value === 'number'
+                            ? display.value % 1 === 0
+                              ? display.value
+                              : display.value.toFixed(1)
+                            : display.value;
+                        const label = s.type_name.charAt(0).toUpperCase() + s.type_name.slice(1);
+                        return (
+                          <span key={`${s.type_name}-${s.channel}`}>
+                            {label} {val}
+                            {display.unit ? ` ${display.unit}` : ''}
+                          </span>
+                        );
+                      })}
+                      <span className="ml-auto">{tr("checked")}{" "}{formatTime(snap.timestamp)}</span>
+                    </div>
+                  ) : snap === null ? (
+                    <div className="mt-1 text-[0.625rem] text-muted-foreground italic">{tr("No telemetry recorded yet")}</div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      <Separator />
+
+      {/* ── Unread Summaries ── */}
+      <div className="space-y-3">
+        <h3 className="text-base font-semibold tracking-tight">{tr("Unread Channel Summaries")}</h3>
+        <p className="text-[0.8125rem] text-muted-foreground">{tr("Opening a channel with unread messages can show a short catch-up summary, written by a model on an Ollama server you run, OpenAI or a compatible API, or Anthropic. The RemoteTerm server makes the call, so the address below must be reachable from the server rather than from this browser. Off by default; your channel messages are sent to that provider when it is on.")}</p>
+
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="ollama-enabled"
+            checked={appSettings.ollama_enabled}
+            onCheckedChange={(checked) => {
+              void persistAppSettings({ ollama_enabled: checked === true }, () => {});
+            }}
+            className="mt-0.5"
+          />
+          <Label htmlFor="ollama-enabled" className="font-normal">{tr("Summarize unread messages when opening a channel")}</Label>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="llm-provider">{tr("Provider")}</Label>
+          <select
+            id="llm-provider"
+            value={appSettings.llm_provider}
+            onChange={(e) => {
+              const next = e.target.value as AppSettings['llm_provider'];
+              void persistAppSettings(
+                { llm_provider: next, ollama_base_url: LLM_PROVIDERS[next].url },
+                () => {}
+              );
+            }}
+            className="h-9 w-full px-3 rounded-md border border-input bg-background text-sm ring-offset-background focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+          >
+            {Object.entries(LLM_PROVIDERS).map(([value, p]) => (
+              <option key={value} value={value}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="ollama-base-url">{tr("Server URL")}</Label>
+          <Input
+            id="ollama-base-url"
+            value={ollamaUrlDraft}
+            spellCheck={false}
+            placeholder={llmProvider.url}
+            onChange={(e) => setOllamaUrlDraft(e.target.value)}
+            onBlur={() => {
+              const next = ollamaUrlDraft.trim();
+              if (next === appSettings.ollama_base_url) return;
+              void persistAppSettings({ ollama_base_url: next }, () =>
+                setOllamaUrlDraft(appSettings.ollama_base_url)
+              );
+            }}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="llm-api-key">{tr("API key")}</Label>
+          <div className="flex gap-2">
+            <Input
+              id="llm-api-key"
+              type="password"
+              autoComplete="off"
+              value={llmKeyDraft}
+              placeholder={appSettings.llm_api_key_set ? tr("Key saved") : tr("Not needed for Ollama")}
+              onChange={(e) => setLlmKeyDraft(e.target.value)}
+              onBlur={() => {
+                const next = llmKeyDraft.trim();
+                if (!next) return;
+                void persistAppSettings({ llm_api_key: next }, () => {});
+                setLlmKeyDraft('');
+              }}
+            />
+            {appSettings.llm_api_key_set && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void persistAppSettings({ llm_api_key: '' }, () => {})}
+              >{tr("Clear key")}</Button>
+            )}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="ollama-model">{tr("Model")}</Label>
+          <Input
+            id="ollama-model"
+            value={ollamaModelDraft}
+            spellCheck={false}
+            placeholder={llmProvider.model}
+            onChange={(e) => setOllamaModelDraft(e.target.value)}
+            onBlur={() => {
+              const next = ollamaModelDraft.trim();
+              if (next === appSettings.ollama_model) return;
+              void persistAppSettings({ ollama_model: next }, () =>
+                setOllamaModelDraft(appSettings.ollama_model)
+              );
+            }}
+          />
+          <p className="text-[0.8125rem] text-muted-foreground">{tr("For Ollama, a model you have already pulled, named as")}{' '}
+            <code className="text-xs">ollama list</code>{" "}{tr("shows it. Small models are enough for a few sentences. Summaries stay off until this is set.")}</p>
+        </div>
+      </div>
+
+      <Separator />
+
+      {/* ── Check Reach ── */}
+      <div className="space-y-3">
+        <h3 className="text-base font-semibold tracking-tight">{tr("Check Reach")}</h3>
+        <p className="text-[0.8125rem] text-muted-foreground">{tr("Adds a Check Reach button to the message path view. It asks public packet collectors how many internet-connected observers heard a message, in which regions, and over how many hops. Only the packet hash is sent, and only when you press the button. Coverage depends on observers near you.")}</p>
+
+        <div className="flex items-start gap-3">
+          <Checkbox
+            id="reach-analyzer"
+            checked={appSettings.reach_analyzer}
+            onCheckedChange={(checked) => {
+              void persistAppSettings({ reach_analyzer: checked === true }, () => {});
+            }}
+            className="mt-0.5"
+          />
+          <Label htmlFor="reach-analyzer" className="font-normal">{tr("Use MeshCore Analyzer (meshcore-analyzer.eu)")}</Label>
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="reach-corescope-url">{tr("CoreScope server URL")}</Label>
+          <Input
+            id="reach-corescope-url"
+            value={corescopeDraft}
+            spellCheck={false}
+            placeholder={tr("Leave empty to skip CoreScope")}
+            onChange={(e) => setCorescopeDraft(e.target.value)}
+            onBlur={() => {
+              const next = corescopeDraft.trim();
+              if (next === appSettings.reach_corescope_url) return;
+              void persistAppSettings({ reach_corescope_url: next }, () =>
+                setCorescopeDraft(appSettings.reach_corescope_url)
+              );
+            }}
+          />
+        </div>
+      </div>
+
+      <Separator />
+
+      {/* ── Contact Management ── */}
+      <div className="space-y-5">
+        <h3 className="text-base font-semibold tracking-tight">{tr("Contact Management")}</h3>
+
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">{tr("Block Discovery of New Node Types")}</h4>
+          <p className="text-[0.8125rem] text-muted-foreground">{tr("Checked types will be ignored when heard via advertisement. Existing contacts of these types are still updated. This does not affect contacts added manually or via DM.")}</p>
+          <div className="space-y-1.5">
+            {(
+              [
+                [1, 'Block clients'],
+                [2, 'Block repeaters'],
+                [3, 'Block room servers'],
+                [4, 'Block sensors'],
+              ] as const
+            ).map(([typeCode, label]) => {
+              const checked = discoveryBlockedTypes.includes(typeCode);
+              return (
+                <label key={typeCode} className="flex items-center gap-2 text-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => {
+                      const prev = discoveryBlockedTypes;
+                      const next = checked
+                        ? prev.filter((t) => t !== typeCode)
+                        : [...prev, typeCode];
+                      setDiscoveryBlockedTypes(next);
+                      void persistAppSettings({ discovery_blocked_types: next }, () =>
+                        setDiscoveryBlockedTypes(prev)
+                      );
+                    }}
+                    className="rounded border-input"
+                  />
+                  {label}
+                </label>
+              );
+            })}
+          </div>
+          {discoveryBlockedTypes.length > 0 && (
+            <p className="text-xs text-warning">{tr("New")}{' '}
+              {discoveryBlockedTypes
+                .map((t) =>
+                  t === 1 ? 'clients' : t === 2 ? 'repeaters' : t === 3 ? 'room servers' : 'sensors'
+                )
+                .join(', ')}{' '}{tr("heard via advertisement will not be added to your contact list.")}</p>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">{tr("Blocked Contacts")}</h4>
+          <p className="text-[0.8125rem] text-muted-foreground">{tr("Blocked contacts are hidden from the sidebar. Blocking only hides messages from the UI — MQTT forwarding and bot responses are not affected. Messages are still stored and will reappear if unblocked.")}</p>
+
+          {blockedKeys.length === 0 && blockedNames.length === 0 ? (
+            <p className="text-sm text-muted-foreground italic">{tr("No blocked contacts. Block contacts from their info pane, viewed by clicking their avatar in any channel, or their name within the top status bar with the conversation open.")}</p>
+          ) : (
+            <div className="space-y-2">
+              {blockedKeys.length > 0 && (
+                <div>
+                  <span className="text-xs text-muted-foreground font-medium">{tr("Blocked Keys")}</span>
+                  <div className="mt-1 space-y-1">
+                    {blockedKeys.map((key) => (
+                      <div key={key} className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono truncate flex-1">{key}</span>
+                        {onToggleBlockedKey && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onToggleBlockedKey(key)}
+                            className="h-7 text-xs flex-shrink-0"
+                          >{tr("Unblock")}</Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              {blockedNames.length > 0 && (
+                <div>
+                  <span className="text-xs text-muted-foreground font-medium">{tr("Blocked Names")}</span>
+                  <div className="mt-1 space-y-1">
+                    {blockedNames.map((name) => (
+                      <div key={name} className="flex items-center justify-between gap-2">
+                        <span className="text-sm truncate flex-1">{name}</span>
+                        {onToggleBlockedName && (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => onToggleBlockedName(name)}
+                            className="h-7 text-xs flex-shrink-0"
+                          >{tr("Unblock")}</Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="space-y-3">
+          <h4 className="text-sm font-semibold">{tr("Bulk Delete Contacts")}</h4>
+          <p className="text-[0.8125rem] text-muted-foreground">{tr("Remove multiple contacts or repeaters at once. Useful for cleaning up spam or unwanted nodes. Message history will be preserved.")}</p>
+          <Button variant="outline" className="w-full" onClick={() => setBulkDeleteOpen(true)}>{tr("Open Bulk Delete")}</Button>
+          <BulkDeleteContactsModal
+            open={bulkDeleteOpen}
+            onClose={() => setBulkDeleteOpen(false)}
+            contacts={contacts}
+            onDeleted={(keys) => onBulkDeleteContacts?.(keys)}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

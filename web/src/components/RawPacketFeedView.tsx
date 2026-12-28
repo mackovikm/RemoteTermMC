@@ -1,0 +1,970 @@
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
+
+import { MeshCoreDecoder, Utils } from '@michaelhart/meshcore-decoder';
+
+import { RawPacketList } from './RawPacketList';
+import { DockedPacketInspector, RawPacketInspectorDialog } from './RawPacketDetailModal';
+import { PacketRangeDetails, PacketRangeSelect } from './PacketRangePicker';
+import { Button } from './ui/button';
+import type { Channel, Contact, RawPacket } from '../types';
+import {
+  KNOWN_PAYLOAD_TYPES,
+  RAW_PACKET_STATS_WINDOWS,
+  buildRawPacketStatsSnapshot,
+  summarizeRawPacketForStats,
+  type NeighborStat,
+  type PacketTimelineBin,
+  type RankedPacketStat,
+  type RawPacketStatsSessionState,
+  type RawPacketStatsWindow,
+} from '../utils/rawPacketStats';
+import { createDecoderOptions } from '../utils/rawPacketInspector';
+import { useRawPacketStatsSession, useRawPackets } from '../stores/rawPacketStore';
+import {
+  useInspectedPacket,
+  usePacketHistory,
+  type PacketHistory,
+} from '../hooks/usePacketHistory';
+import { getBoolPreference, setBoolPreference } from '../utils/boolPreference';
+import { getContactDisplayName } from '../utils/pubkey';
+import { cn } from '@/lib/utils';
+import { tr } from '../i18n';
+
+const STATS_HIDDEN_KEY = 'remoteterm-packet-feed-stats-hidden';
+
+const RankedBarChart = lazy(() =>
+  import('./RawPacketFeedCharts').then((m) => ({ default: m.RankedBarChart }))
+);
+const TimelineBarChart = lazy(() =>
+  import('./RawPacketFeedCharts').then((m) => ({ default: m.TimelineBarChart }))
+);
+
+const TIMELINE_FILL_COLORS = ['#0ea5e9', '#10b981', '#f59e0b', '#f43f5e', '#8b5cf6'];
+
+/**
+ * Build a stable name→color mapping so the same type always gets the same
+ * color regardless of sort order or appearance order.
+ */
+function buildColorMap(names: readonly string[]): Map<string, string> {
+  const map = new Map<string, string>();
+  for (let i = 0; i < names.length; i++) {
+    map.set(names[i], TIMELINE_FILL_COLORS[i % TIMELINE_FILL_COLORS.length]);
+  }
+  return map;
+}
+
+function colorForIndex(index: number, colorMap?: Map<string, string>, name?: string): string {
+  if (colorMap && name && colorMap.has(name)) {
+    return colorMap.get(name)!;
+  }
+  return TIMELINE_FILL_COLORS[index % TIMELINE_FILL_COLORS.length];
+}
+
+const KNOWN_PAYLOAD_TYPE_SET = new Set<string>(KNOWN_PAYLOAD_TYPES);
+const PAYLOAD_TYPE_COLOR_MAP = buildColorMap(KNOWN_PAYLOAD_TYPES);
+
+function getPacketTypeName(
+  packet: RawPacket,
+  decoderOptions?: ReturnType<typeof createDecoderOptions>
+): string {
+  try {
+    const decoded = MeshCoreDecoder.decode(packet.data, decoderOptions);
+    if (!decoded.isValid) return 'Unknown';
+    const name = Utils.getPayloadTypeName(decoded.payloadType);
+    return KNOWN_PAYLOAD_TYPE_SET.has(name) ? name : 'Unknown';
+  } catch {
+    return 'Unknown';
+  }
+}
+
+/**
+ * Normalize a raw-hex filter query. Lowercases, strips whitespace, `:`
+ * separators, and a leading `0x` so a pasted key prefix like `A1B2C3`,
+ * `a1:b2:c3`, or `0xa1b2` all match. Returns `invalid: true` when non-hex
+ * characters remain after cleaning so the UI can hint instead of silently
+ * showing zero results. Matches against `RawPacket.data` (stored lowercase hex).
+ */
+function normalizeHexQuery(raw: string): { query: string; invalid: boolean } {
+  const cleaned = raw
+    .trim()
+    .toLowerCase()
+    .replace(/^0x/, '')
+    .replace(/[\s:]+/g, '');
+  if (cleaned === '') return { query: '', invalid: false };
+  return { query: cleaned, invalid: !/^[0-9a-f]+$/.test(cleaned) };
+}
+
+interface FeedFilterControlsProps {
+  className?: string;
+  allTypesEnabled: boolean;
+  enabledTypes: Set<string>;
+  onToggleAll: () => void;
+  onToggleType: (type: string) => void;
+  onOnly: (type: string) => void;
+  autoScroll: boolean;
+  onAutoScrollChange: (checked: boolean) => void;
+  hexFilter: string;
+  onHexFilterChange: (value: string) => void;
+  hexInvalid: boolean;
+  matchCount: number;
+  totalCount: number;
+}
+
+/**
+ * The feed filter bar: hex substring filter, payload-type checkboxes, and the
+ * autoscroll toggle. Rendered twice (mobile + desktop) with only the display
+ * classes differing, so the control set lives here to stay in sync. Display is
+ * driven entirely by `className` (no base `flex`) to avoid a Tailwind
+ * `flex`/`hidden` conflict.
+ */
+function FeedFilterControls({
+  className,
+  allTypesEnabled,
+  enabledTypes,
+  onToggleAll,
+  onToggleType,
+  onOnly,
+  autoScroll,
+  onAutoScrollChange,
+  hexFilter,
+  onHexFilterChange,
+  hexInvalid,
+  matchCount,
+  totalCount,
+}: FeedFilterControlsProps) {
+  return (
+    <div className={cn('mt-1.5 flex-wrap items-center gap-x-3 gap-y-1', className)}>
+      <div className="relative">
+        <input
+          type="text"
+          value={hexFilter}
+          onChange={(event) => onHexFilterChange(event.target.value)}
+          placeholder={tr("Filter by hex…")}
+          aria-label={tr("Filter loaded packets by hex substring")}
+          className="w-44 rounded border border-input bg-background px-2 py-0.5 pr-6 text-xs"
+        />
+        {hexFilter !== '' && (
+          <button
+            type="button"
+            onClick={() => onHexFilterChange('')}
+            aria-label={tr("Clear hex filter")}
+            className="absolute right-1 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+          >
+            <X className="h-3 w-3" />
+          </button>
+        )}
+      </div>
+      {hexFilter.trim() !== '' &&
+        (hexInvalid ? (
+          <span className="text-[0.6875rem] text-warning">{tr("Enter hex only")}</span>
+        ) : (
+          <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
+            {matchCount.toLocaleString()} / {totalCount.toLocaleString()}
+          </span>
+        ))}
+      <label className="flex items-center gap-1 text-xs text-muted-foreground cursor-pointer">
+        <input
+          type="checkbox"
+          checked={allTypesEnabled}
+          onChange={onToggleAll}
+          className="rounded"
+        />{tr("All")}</label>
+      {KNOWN_PAYLOAD_TYPES.map((type) => (
+        <span key={type} className="inline-flex items-center gap-1 text-xs">
+          <label className="flex items-center gap-1 text-foreground cursor-pointer">
+            <input
+              type="checkbox"
+              checked={enabledTypes.has(type)}
+              onChange={() => onToggleType(type)}
+              className="rounded"
+            />
+            {type}
+          </label>
+          <button
+            type="button"
+            className="text-[0.625rem] text-muted-foreground hover:text-primary transition-colors"
+            onClick={() => onOnly(type)}
+          >{tr("(only)")}</button>
+        </span>
+      ))}
+      <label className="ml-auto flex items-center gap-1 text-xs text-foreground cursor-pointer">
+        <input
+          type="checkbox"
+          checked={autoScroll}
+          onChange={(event) => onAutoScrollChange(event.target.checked)}
+          className="rounded"
+        />{tr("Autoscroll")}</label>
+    </div>
+  );
+}
+
+interface RawPacketFeedViewProps {
+  contacts: Contact[];
+  channels: Channel[];
+}
+
+const WINDOW_LABELS: Record<RawPacketStatsWindow, string> = {
+  '1m': '1 min',
+  '5m': '5 min',
+  '10m': '10 min',
+  '30m': '30 min',
+  session: 'Session',
+};
+
+function formatTimestamp(timestampMs: number): string {
+  return new Date(timestampMs).toLocaleString([], {
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  });
+}
+
+function formatDuration(seconds: number): string {
+  if (seconds < 60) {
+    return `${Math.max(1, Math.round(seconds))} sec`;
+  }
+  if (seconds < 3600) {
+    const minutes = Math.floor(seconds / 60);
+    const remainder = Math.round(seconds % 60);
+    return remainder > 0 ? `${minutes}m ${remainder}s` : `${minutes}m`;
+  }
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.round((seconds % 3600) / 60);
+  return minutes > 0 ? `${hours}h ${minutes}m` : `${hours}h`;
+}
+
+function formatRate(value: number): string {
+  if (value >= 100) return value.toFixed(0);
+  if (value >= 10) return value.toFixed(1);
+  return value.toFixed(2);
+}
+
+function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+function formatRssi(value: number | null): string {
+  return value === null ? '-' : `${Math.round(value)} dBm`;
+}
+
+function normalizeResolvableSourceKey(sourceKey: string): string {
+  return sourceKey.startsWith('hash1:') ? sourceKey.slice(6) : sourceKey;
+}
+
+function resolveContact(sourceKey: string | null, contacts: Contact[]): Contact | null {
+  if (!sourceKey || sourceKey.startsWith('name:')) {
+    return null;
+  }
+
+  const normalizedSourceKey = normalizeResolvableSourceKey(sourceKey).toLowerCase();
+  const matches = contacts.filter((contact) =>
+    contact.public_key.toLowerCase().startsWith(normalizedSourceKey)
+  );
+  if (matches.length !== 1) {
+    return null;
+  }
+
+  return matches[0];
+}
+
+function resolveContactLabel(sourceKey: string | null, contacts: Contact[]): string | null {
+  const contact = resolveContact(sourceKey, contacts);
+  if (!contact) {
+    return null;
+  }
+  return getContactDisplayName(contact.name, contact.public_key, contact.last_advert);
+}
+
+function resolveNeighbor(item: NeighborStat, contacts: Contact[]): NeighborStat {
+  return {
+    ...item,
+    label: resolveContactLabel(item.key, contacts) ?? item.label,
+  };
+}
+
+function mergeResolvedNeighbors(items: NeighborStat[], contacts: Contact[]): NeighborStat[] {
+  const merged = new Map<string, NeighborStat>();
+
+  for (const item of items) {
+    const contact = resolveContact(item.key, contacts);
+    const canonicalKey = contact?.public_key ?? item.key;
+    const resolvedLabel =
+      contact != null
+        ? getContactDisplayName(contact.name, contact.public_key, contact.last_advert)
+        : item.label;
+    const existing = merged.get(canonicalKey);
+
+    if (!existing) {
+      merged.set(canonicalKey, {
+        ...item,
+        key: canonicalKey,
+        label: resolvedLabel,
+      });
+      continue;
+    }
+
+    existing.count += item.count;
+    existing.lastSeen = Math.max(existing.lastSeen, item.lastSeen);
+    existing.bestRssi =
+      existing.bestRssi === null
+        ? item.bestRssi
+        : item.bestRssi === null
+          ? existing.bestRssi
+          : Math.max(existing.bestRssi, item.bestRssi);
+    existing.label = resolvedLabel;
+  }
+
+  return Array.from(merged.values());
+}
+
+function isNeighborIdentityResolvable(item: NeighborStat, contacts: Contact[]): boolean {
+  if (item.key.startsWith('name:')) {
+    return true;
+  }
+  return resolveContact(item.key, contacts) !== null;
+}
+
+function formatStrongestNeighborDetail(
+  stats: ReturnType<typeof buildRawPacketStatsSnapshot>,
+  contacts: Contact[]
+): string | undefined {
+  const strongestNeighbor = stats.strongestNeighbors[0];
+  if (!strongestNeighbor || strongestNeighbor.bestRssi === null) {
+    return undefined;
+  }
+
+  const resolvedNeighbor = resolveNeighbor(strongestNeighbor, contacts);
+  return `${formatRssi(resolvedNeighbor.bestRssi)} best heard`;
+}
+
+function getCoverageMessage(
+  stats: ReturnType<typeof buildRawPacketStatsSnapshot>,
+  session: RawPacketStatsSessionState
+): { tone: 'default' | 'warning'; message: string } {
+  if (session.trimmedObservationCount > 0 && stats.window === 'session') {
+    return {
+      tone: 'warning',
+      message: tr("Detailed session history was trimmed after {v} observations.", { v: session.totalObservedPackets.toLocaleString() }),
+    };
+  }
+
+  if (!stats.windowFullyCovered) {
+    return {
+      tone: 'warning',
+      message: tr("This window is only covered for {v} of frontend-collected history.", { v: formatDuration(stats.coverageSeconds) }),
+    };
+  }
+
+  return {
+    tone: 'default',
+    message: tr("Tracking {v} detailed observations from this browser session.", { v: session.observations.length.toLocaleString() }),
+  };
+}
+
+function StatTile({ label, value, detail }: { label: string; value: string; detail?: string }) {
+  return (
+    <div className="break-inside-avoid rounded-lg border border-border/70 bg-card/80 p-3">
+      <div className="text-[0.625rem] uppercase tracking-wider font-medium text-muted-foreground">
+        {label}
+      </div>
+      <div className="mt-1 text-xl font-semibold tabular-nums text-foreground">{value}</div>
+      {detail ? <div className="mt-1 text-xs text-muted-foreground">{detail}</div> : null}
+    </div>
+  );
+}
+
+function RankedBars({
+  title,
+  items,
+  emptyLabel,
+  formatter,
+  colorMap,
+}: {
+  title: string;
+  items: RankedPacketStat[];
+  emptyLabel: string;
+  formatter?: (item: RankedPacketStat) => string;
+  colorMap?: Map<string, string>;
+}) {
+  const data = items.map((item, i) => ({
+    name: item.label,
+    value: item.count,
+    fill: colorForIndex(i, colorMap, item.label),
+    detail: formatter
+      ? formatter(item)
+      : `${item.count.toLocaleString()} · ${formatPercent(item.share)}`,
+  }));
+
+  return (
+    <section className="mb-4 break-inside-avoid rounded-lg border border-border/70 bg-card/70 p-3">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      {items.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">{emptyLabel}</p>
+      ) : (
+        <div className="mt-2">
+          <Suspense fallback={<div style={{ height: data.length * 28 + 8 }} />}>
+            <RankedBarChart data={data} />
+          </Suspense>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function NeighborList({
+  title,
+  items,
+  emptyLabel,
+  mode,
+  contacts,
+}: {
+  title: string;
+  items: NeighborStat[];
+  emptyLabel: string;
+  mode: 'heard' | 'signal' | 'recent';
+  contacts: Contact[];
+}) {
+  const mergedItems = mergeResolvedNeighbors(items, contacts);
+  const sortedItems = [...mergedItems].sort((a, b) => {
+    if (mode === 'heard') {
+      return b.count - a.count || b.lastSeen - a.lastSeen || a.label.localeCompare(b.label);
+    }
+    if (mode === 'signal') {
+      return (
+        (b.bestRssi ?? Number.NEGATIVE_INFINITY) - (a.bestRssi ?? Number.NEGATIVE_INFINITY) ||
+        b.count - a.count ||
+        a.label.localeCompare(b.label)
+      );
+    }
+    return b.lastSeen - a.lastSeen || b.count - a.count || a.label.localeCompare(b.label);
+  });
+
+  return (
+    <section className="mb-4 break-inside-avoid rounded-lg border border-border/70 bg-card/70 p-3">
+      <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      {sortedItems.length === 0 ? (
+        <p className="mt-3 text-sm text-muted-foreground">{emptyLabel}</p>
+      ) : (
+        <div className="mt-3 space-y-2">
+          {sortedItems.map((item) => (
+            <div
+              key={item.key}
+              className="flex items-center justify-between gap-3 rounded-md bg-background/70 px-2 py-1.5"
+            >
+              <div className="min-w-0">
+                <div className="truncate text-sm text-foreground">{item.label}</div>
+                <div className="text-xs text-muted-foreground">
+                  {mode === 'heard'
+                    ? tr("{v} packets", { v: item.count.toLocaleString() })
+                    : mode === 'signal'
+                      ? tr("{v} best", { v: formatRssi(item.bestRssi) })
+                      : tr("Last seen {v}", { v: new Date(item.lastSeen * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) })}
+                </div>
+                {!isNeighborIdentityResolvable(item, contacts) ? (
+                  <div className="text-[0.6875rem] text-warning">{tr("Identity not resolvable")}</div>
+                ) : null}
+              </div>
+              {mode !== 'signal' ? (
+                <div className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {mode === 'recent' ? formatRssi(item.bestRssi) : formatRssi(item.bestRssi)}
+                </div>
+              ) : null}
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function TimelineChart({
+  bins,
+  colorMap,
+}: {
+  bins: PacketTimelineBin[];
+  colorMap: Map<string, string>;
+}) {
+  const typeOrder = Array.from(new Set(bins.flatMap((bin) => Object.keys(bin.countsByType)))).slice(
+    0,
+    TIMELINE_FILL_COLORS.length
+  );
+
+  const data = bins.map((bin) => {
+    const entry: Record<string, string | number> = { label: bin.label };
+    for (const type of typeOrder) {
+      entry[type] = bin.countsByType[type] ?? 0;
+    }
+    return entry;
+  });
+
+  return (
+    <section className="mb-4 break-inside-avoid rounded-lg border border-border/70 bg-card/70 p-3">
+      <div className="flex items-center justify-between gap-3">
+        <h3 className="text-sm font-semibold text-foreground">{tr("Traffic Timeline")}</h3>
+        <div className="flex flex-wrap justify-end gap-2 text-[0.6875rem] text-muted-foreground">
+          {typeOrder.map((type) => (
+            <span key={type} className="inline-flex items-center gap-1">
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: colorMap.get(type) ?? TIMELINE_FILL_COLORS[0] }}
+              />
+              <span>{type}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      <div className="mt-2">
+        <Suspense fallback={<div style={{ height: 110 }} />}>
+          <TimelineBarChart
+            data={data}
+            series={typeOrder.map((type) => ({
+              type,
+              fill: colorMap.get(type) ?? TIMELINE_FILL_COLORS[0],
+            }))}
+          />
+        </Suspense>
+      </div>
+    </section>
+  );
+}
+
+function getEmptyMessage(history: PacketHistory['state'], loadedCount: number): string | undefined {
+  if (!history) return undefined;
+  if (history.status === 'loading') return 'Loading stored packets...';
+  if (history.status === 'error') return 'Stored packets could not be loaded.';
+  return loadedCount > 0
+    ? 'No packets in this range match the filters.'
+    : 'No stored packets in this range.';
+}
+
+export function RawPacketFeedView({ contacts, channels }: RawPacketFeedViewProps) {
+  const livePackets = useRawPackets();
+  const liveStatsSession = useRawPacketStatsSession();
+  const history = usePacketHistory();
+  const historyState = history.state;
+  const packets = historyState ? historyState.packets : livePackets;
+  const [statsOpen, setStatsOpen] = useState(
+    () =>
+      !getBoolPreference(STATS_HIDDEN_KEY) &&
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(min-width: 768px)').matches
+  );
+  const [selectedWindow, setSelectedWindow] = useState<RawPacketStatsWindow>('10m');
+  const [nowSec, setNowSec] = useState(() => Math.floor(Date.now() / 1000));
+  const [selectedPacket, setSelectedPacket] = useInspectedPacket(historyState !== null);
+  const closeInspector = useCallback(() => setSelectedPacket(null), [setSelectedPacket]);
+  // The inspector takes the stats column while a packet is selected.
+  const statsVisible = statsOpen && selectedPacket === null;
+  const [analyzeModalOpen, setAnalyzeModalOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+  const [enabledTypes, setEnabledTypes] = useState<Set<string>>(() => new Set(KNOWN_PAYLOAD_TYPES));
+  // Autoscroll defaults on; intentionally not persisted across refreshes.
+  const [autoScroll, setAutoScroll] = useState(true);
+  // Raw-hex substring filter over the in-memory feed buffer (session-only).
+  const [hexFilter, setHexFilter] = useState('');
+
+  const decoderOptions = useMemo(() => createDecoderOptions(channels), [channels]);
+
+  const allTypesEnabled = enabledTypes.size === KNOWN_PAYLOAD_TYPES.length;
+
+  // Only a type filter needs the decode, which is costly for a full historical range.
+  const packetsWithTypes = useMemo(
+    () =>
+      packets.map((packet) => ({
+        packet,
+        payloadType: allTypesEnabled ? '' : getPacketTypeName(packet, decoderOptions),
+      })),
+    [packets, decoderOptions, allTypesEnabled]
+  );
+
+  const { query: hexQuery, invalid: hexInvalid } = useMemo(
+    () => normalizeHexQuery(hexFilter),
+    [hexFilter]
+  );
+
+  const filteredPackets = useMemo(() => {
+    // A non-hex query matches nothing; the input surfaces a hint instead.
+    if (hexInvalid) return [];
+    // Fast path: no filters active.
+    if (allTypesEnabled && hexQuery === '') return packets;
+    return packetsWithTypes
+      .filter(
+        ({ packet, payloadType }) =>
+          (allTypesEnabled || enabledTypes.has(payloadType)) &&
+          (hexQuery === '' || packet.data.toLowerCase().includes(hexQuery))
+      )
+      .map(({ packet }) => packet);
+  }, [packetsWithTypes, enabledTypes, packets, allTypesEnabled, hexQuery, hexInvalid]);
+
+  const handleToggleAll = () => {
+    setEnabledTypes(allTypesEnabled ? new Set() : new Set(KNOWN_PAYLOAD_TYPES));
+  };
+
+  const handleToggleType = (type: string) => {
+    setEnabledTypes((prev) => {
+      const next = new Set(prev);
+      if (next.has(type)) {
+        next.delete(type);
+      } else {
+        next.add(type);
+      }
+      return next;
+    });
+  };
+
+  const handleOnly = (type: string) => {
+    setEnabledTypes(new Set([type]));
+  };
+
+  useEffect(() => {
+    const interval = window.setInterval(() => {
+      setNowSec(Math.floor(Date.now() / 1000));
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    setNowSec(Math.floor(Date.now() / 1000));
+  }, [livePackets, liveStatsSession]);
+
+  // A loaded range is a closed session: it starts and ends with the range, not now.
+  const historySession = useMemo<RawPacketStatsSessionState | null>(
+    () =>
+      historyState && {
+        sessionStartedAt:
+          (historyState.truncated ? historyState.packets[0].timestamp : historyState.since) * 1000,
+        totalObservedPackets: historyState.packets.length,
+        trimmedObservationCount: 0,
+        observations: statsOpen ? historyState.packets.map(summarizeRawPacketForStats) : [],
+      },
+    [historyState, statsOpen]
+  );
+  const statsSession = historySession ?? liveStatsSession;
+  const statsWindow = historyState ? 'session' : selectedWindow;
+  const statsNowSec = historyState ? historyState.until : nowSec;
+  const stats = useMemo(
+    () => buildRawPacketStatsSnapshot(statsSession, statsWindow, statsNowSec),
+    [statsNowSec, statsSession, statsWindow]
+  );
+  const coverageMessage = historyState
+    ? {
+        tone: historyState.truncated ? 'warning' : 'default',
+        message: historyState.truncated
+          ? tr("Stats cover only the newest {v} of this range.", { v: formatDuration(stats.coverageSeconds) })
+          : tr("Stats cover the loaded range. Signal strength is not stored."),
+      }
+    : getCoverageMessage(stats, liveStatsSession);
+  const subtitle = historyState
+    ? 'Stored packets'
+    : tr('Collecting stats since {time}', { time: formatTimestamp(liveStatsSession.sessionStartedAt) });
+  const strongestNeighbor = useMemo(() => {
+    const topNeighbor = stats.strongestNeighbors[0];
+    return topNeighbor ? resolveNeighbor(topNeighbor, contacts) : null;
+  }, [contacts, stats]);
+
+  const strongestNeighborDetail = useMemo(
+    () => formatStrongestNeighborDetail(stats, contacts),
+    [contacts, stats]
+  );
+  const strongestNeighbors = useMemo(
+    () => stats.strongestNeighbors.map((item) => resolveNeighbor(item, contacts)),
+    [contacts, stats.strongestNeighbors]
+  );
+  const mostActiveNeighbors = useMemo(
+    () => stats.mostActiveNeighbors.map((item) => resolveNeighbor(item, contacts)),
+    [contacts, stats.mostActiveNeighbors]
+  );
+  const newestNeighbors = useMemo(
+    () => stats.newestNeighbors.map((item) => resolveNeighbor(item, contacts)),
+    [contacts, stats.newestNeighbors]
+  );
+  return (
+    <>
+      <div className="border-b border-border px-4 py-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-semibold text-base text-foreground">{tr("Raw Packet Feed")}</h2>
+            <p className="hidden md:block text-xs text-muted-foreground">{subtitle}</p>
+          </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <PacketRangeSelect history={history} />
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setAnalyzeModalOpen(true)}
+            >{tr("Analyze Packet")}</Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                closeInspector();
+                setStatsOpen(!statsVisible);
+                setBoolPreference(STATS_HIDDEN_KEY, statsVisible);
+              }}
+              aria-expanded={statsVisible}
+            >
+              {statsVisible ? (
+                <ChevronRight className="h-4 w-4" />
+              ) : (
+                <ChevronLeft className="h-4 w-4" />
+              )}
+              {statsVisible ? tr("Hide Stats") : tr("Show Stats")}
+            </Button>
+          </div>
+        </div>
+        <p className="md:hidden text-xs text-muted-foreground">
+          {subtitle}
+          {!mobileFiltersOpen && (
+            <>
+              {' · '}
+              <button
+                type="button"
+                className="text-primary hover:text-primary/80 transition-colors"
+                onClick={() => setMobileFiltersOpen(true)}
+              >{tr("Show Filters")}</button>
+            </>
+          )}
+        </p>
+
+        <PacketRangeDetails
+          history={history}
+          note="Each packet appears once, as first heard, without RSSI or SNR."
+        />
+
+        {mobileFiltersOpen && (
+          <FeedFilterControls
+            className="flex md:hidden"
+            allTypesEnabled={allTypesEnabled}
+            enabledTypes={enabledTypes}
+            onToggleAll={handleToggleAll}
+            onToggleType={handleToggleType}
+            onOnly={handleOnly}
+            autoScroll={autoScroll}
+            onAutoScrollChange={setAutoScroll}
+            hexFilter={hexFilter}
+            onHexFilterChange={setHexFilter}
+            hexInvalid={hexInvalid}
+            matchCount={filteredPackets.length}
+            totalCount={packets.length}
+          />
+        )}
+
+        <FeedFilterControls
+          className="hidden md:flex"
+          allTypesEnabled={allTypesEnabled}
+          enabledTypes={enabledTypes}
+          onToggleAll={handleToggleAll}
+          onToggleType={handleToggleType}
+          onOnly={handleOnly}
+          autoScroll={autoScroll}
+          onAutoScrollChange={setAutoScroll}
+          hexFilter={hexFilter}
+          onHexFilterChange={setHexFilter}
+          hexInvalid={hexInvalid}
+          matchCount={filteredPackets.length}
+          totalCount={packets.length}
+        />
+      </div>
+
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div
+          className={cn(
+            'min-h-0 min-w-0 flex-1',
+            (statsVisible || selectedPacket) && 'md:border-r md:border-border'
+          )}
+        >
+          <RawPacketList
+            packets={filteredPackets}
+            channels={channels}
+            onPacketClick={setSelectedPacket}
+            selectedPacket={selectedPacket}
+            // Hold still while inspecting so the next row can be clicked.
+            autoScroll={autoScroll && selectedPacket === null}
+            emptyMessage={getEmptyMessage(historyState, packets.length)}
+          />
+        </div>
+
+        <aside
+          className={cn(
+            'shrink-0 overflow-hidden border-t border-border transition-all duration-300 md:border-l md:border-t-0',
+            selectedPacket
+              ? 'h-[55dvh] md:h-auto md:w-1/2 md:min-w-[30rem]'
+              : statsVisible
+                ? 'max-h-[42rem] md:max-h-none md:w-1/2 md:min-w-[30rem]'
+                : 'max-h-0 md:w-0 md:min-w-0 border-transparent'
+          )}
+        >
+          {selectedPacket ? (
+            <DockedPacketInspector
+              packet={selectedPacket}
+              channels={channels}
+              onClose={closeInspector}
+            />
+          ) : statsVisible ? (
+            <div className="h-full overflow-y-auto bg-background p-4 [contain:layout_paint]">
+              <div className="break-inside-avoid rounded-lg border border-border/70 bg-card/70 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="text-[0.625rem] uppercase tracking-wider font-medium text-muted-foreground">{tr("Coverage")}</div>
+                    <div
+                      className={cn(
+                        'mt-1 text-sm',
+                        coverageMessage.tone === 'warning'
+                          ? 'text-warning'
+                          : 'text-muted-foreground'
+                      )}
+                    >
+                      {coverageMessage.message}
+                    </div>
+                  </div>
+                  {!historyState && (
+                    <label className="flex items-center gap-2 text-sm text-foreground">
+                      <span className="text-muted-foreground">{tr("Window")}</span>
+                      <select
+                        value={selectedWindow}
+                        onChange={(event) =>
+                          setSelectedWindow(event.target.value as RawPacketStatsWindow)
+                        }
+                        className="rounded-md border border-input bg-background px-2 py-1 text-sm"
+                        aria-label={tr("Stats window")}
+                      >
+                        {RAW_PACKET_STATS_WINDOWS.map((option) => (
+                          <option key={option} value={option}>
+                            {WINDOW_LABELS[option]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">
+                  {stats.packetCount.toLocaleString()}{" "}{tr("packets in")}{' '}
+                  {historyState ? (
+                    tr("loaded range")
+                  ) : (
+                    <>
+                      {WINDOW_LABELS[selectedWindow].toLowerCase()}{" "}{tr("window")}{' · '}
+                      {liveStatsSession.totalObservedPackets.toLocaleString()}{" "}{tr("observed this session")}</>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3">
+                <StatTile
+                  label={tr("Packets / min")}
+                  value={formatRate(stats.packetsPerMinute)}
+                  detail={tr('{count} total in window', { count: stats.packetCount.toLocaleString() })}
+                />
+                <StatTile
+                  label={tr("Unique Sources")}
+                  value={stats.uniqueSources.toLocaleString()}
+                  detail={tr('Distinct identified senders')}
+                />
+                <StatTile
+                  label={tr("Decrypt Rate")}
+                  value={formatPercent(stats.decryptRate)}
+                  detail={tr('{ok} decrypted / {locked} locked', { ok: stats.decryptedCount.toLocaleString(), locked: stats.undecryptedCount.toLocaleString() })}
+                />
+                <StatTile
+                  label={tr("Path Diversity")}
+                  value={stats.distinctPaths.toLocaleString()}
+                  detail={tr('{rate} path-bearing packets', { rate: formatPercent(stats.pathBearingRate) })}
+                />
+                <StatTile
+                  label={tr("Strongest Neighbor")}
+                  value={strongestNeighbor?.label ?? '-'}
+                  detail={strongestNeighborDetail ?? tr('No neighbor RSSI sample in window')}
+                />
+                <StatTile
+                  label={tr("Median RSSI")}
+                  value={formatRssi(stats.medianRssi)}
+                  detail={
+                    stats.averageRssi === null
+                      ? tr('No signal sample in window')
+                      : `Average ${formatRssi(stats.averageRssi)}`
+                  }
+                />
+              </div>
+
+              <div className="mt-4">
+                <TimelineChart bins={stats.timeline} colorMap={PAYLOAD_TYPE_COLOR_MAP} />
+              </div>
+
+              <div className="md:columns-2 md:gap-4">
+                <RankedBars
+                  title={tr("Packet Types")}
+                  items={stats.payloadBreakdown}
+                  emptyLabel="No packets in this window yet."
+                  colorMap={PAYLOAD_TYPE_COLOR_MAP}
+                />
+
+                <RankedBars
+                  title={tr("Route Mix")}
+                  items={stats.routeBreakdown}
+                  emptyLabel="No packets in this window yet."
+                />
+
+                <RankedBars
+                  title={tr("Hop Profile")}
+                  items={stats.hopProfile}
+                  emptyLabel="No packets in this window yet."
+                />
+
+                <RankedBars
+                  title={tr("Hop Byte Width")}
+                  items={stats.hopByteWidthProfile}
+                  emptyLabel="No packets in this window yet."
+                />
+
+                <RankedBars
+                  title={tr("Signal Distribution")}
+                  items={stats.rssiBuckets}
+                  emptyLabel="No RSSI samples in this window yet."
+                />
+
+                <NeighborList
+                  title={tr("Most-Heard Neighbors")}
+                  items={mostActiveNeighbors}
+                  emptyLabel="No sender identities resolved in this window yet."
+                  mode="heard"
+                  contacts={contacts}
+                />
+
+                <NeighborList
+                  title={tr("Strongest Recent Neighbors")}
+                  items={strongestNeighbors}
+                  emptyLabel="No RSSI-tagged neighbors in this window yet."
+                  mode="signal"
+                  contacts={contacts}
+                />
+
+                <NeighborList
+                  title={tr("Newest Heard Neighbors")}
+                  items={newestNeighbors}
+                  emptyLabel="No newly identified neighbors in this window yet."
+                  mode="recent"
+                  contacts={contacts}
+                />
+              </div>
+            </div>
+          ) : null}
+        </aside>
+      </div>
+
+      <RawPacketInspectorDialog
+        open={analyzeModalOpen}
+        onOpenChange={setAnalyzeModalOpen}
+        channels={channels}
+        source={{ kind: 'paste' }}
+        title={tr("Analyze Packet")}
+        description={tr("Paste and inspect a raw packet hex string.")}
+      />
+    </>
+  );
+}

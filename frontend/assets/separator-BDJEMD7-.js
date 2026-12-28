@@ -1,0 +1,2 @@
+import{t as e}from"./utils-DvLKkqqr.js";import{t}from"./jsx-runtime--xlxkTSU.js";var n=t();function r({className:t}){return(0,n.jsx)(`div`,{role:`none`,"data-orientation":`horizontal`,className:e(`shrink-0 bg-border h-[1px] w-full`,t)})}export{r as t};
+//# sourceMappingURL=separator-BDJEMD7-.js.map

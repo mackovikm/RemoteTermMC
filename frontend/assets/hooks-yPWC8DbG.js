@@ -1,0 +1,2 @@
+import{f as e}from"./leaflet-BhtSnKJz.js";import{c as t,n}from"./jsx-runtime--xlxkTSU.js";var r=t(n(),1);function i(){return e().map}function a(e){let t=i();return(0,r.useEffect)(function(){return t.on(e),function(){t.off(e)}},[t,e]),t}export{a as n,i as t};
+//# sourceMappingURL=hooks-yPWC8DbG.js.map
