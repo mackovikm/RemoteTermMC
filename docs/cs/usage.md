@@ -172,6 +172,24 @@ Importovat lze:
 
 Berou se jen repeatery. Nový import nahradí předchozí.
 
+## Bot v Node-RED
+
+Aplikace nemá boty vestavěné. Bot běží zvlášť: Node-RED čte události z aplikace a odpovídá přes její API. Když bot spadne, aplikaci to neovlivní. Hotový flow je v souboru `tools/nodered/meshcore-bot-flow.json` a používá jen základní uzly Node-RED.
+
+1. Nainstalujte Node-RED (<https://nodered.org/docs/getting-started/>).
+2. V aplikaci přidejte kanál `#bot`.
+3. V Node-RED zvolte **Menu → Import**, vyberte soubor flow a stiskněte **Deploy**.
+
+Bot odpovídá na `!ping`, `!cas` a `!help` v kanálu `#bot` a v přímých zprávách, nejvýše jednou za 30 sekund. Vlastní zprávy přeskakuje.
+
+| Co upravit | Kde |
+|---|---|
+| povely a odpovědi, kanál, limit | uzel **Bot: povel → odpověď**, začátek kódu |
+| adresa aplikace, pokud Node-RED běží jinde | konfigurace uzlu **RemoteTerm events** (`ws://adresa:8000/api/ws`) a `SERVER` v uzlu bota |
+| přihlášení, pokud má web heslo | adresa `ws://jmeno:heslo@adresa:8000/api/ws` a v uzlu **Odeslat odpověď** volba ověření (basic) |
+
+Heslo zapsané v adrese WebSocketu je v exportu flow čitelné, proto takový export nesdílejte. Vysílací čas sdílí celá síť: nechte bota ve vlastním kanálu, odpovídejte krátce a limit nezkracujte.
+
 ## Když něco nefunguje
 
 | Potíž | Co zkontrolovat |
@@ -182,4 +200,4 @@ Berou se jen repeatery. Nový import nahradí předchozí.
 
 ## Co tato verze neumí
 
-Boty, MQTT a Home Assistant, push notifikace, práci s privátním klíčem pro dodatečné dešifrování přímých zpráv a připojení přes BLE nebo TCP.
+Vestavěné boty (jen zvenku, viz Bot v Node-RED), MQTT a Home Assistant, push notifikace, práci s privátním klíčem pro dodatečné dešifrování přímých zpráv a připojení přes BLE nebo TCP.

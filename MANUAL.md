@@ -177,6 +177,24 @@ You can import:
 
 Only repeaters are taken. A new import replaces the previous one.
 
+## Node-RED bot
+
+The application has no built-in bots. A bot runs separately: Node-RED reads events from the application and replies through its API. If the bot crashes, the application is not affected. A ready flow is in `tools/nodered/meshcore-bot-flow.json` and uses only the core Node-RED nodes.
+
+1. Install Node-RED (<https://nodered.org/docs/getting-started/>).
+2. Add the channel `#bot` in the application.
+3. In Node-RED choose **Menu → Import**, select the flow file and press **Deploy**.
+
+The bot answers `!ping`, `!cas` and `!help` in the `#bot` channel and in direct messages, at most once per 30 seconds. It skips its own messages. The reply texts in the flow are in Czech.
+
+| To change | Where |
+|---|---|
+| commands and replies, channel, limit | node **Bot: povel → odpověď**, top of the code |
+| application address, if Node-RED runs elsewhere | configuration of node **RemoteTerm events** (`ws://address:8000/api/ws`) and `SERVER` in the bot node |
+| login, if the web has a password | address `ws://name:password@address:8000/api/ws`, and the authentication option (basic) in node **Odeslat odpověď** |
+
+A password written in the WebSocket address is readable in a flow export, so do not share such an export. Air time is shared by the whole network: keep the bot in its own channel, keep replies short and do not shorten the limit.
+
 ## Troubleshooting
 
 | Problem | What to check |
@@ -187,7 +205,7 @@ Only repeaters are taken. A new import replaces the previous one.
 
 ## Not in this version
 
-Bots, MQTT and Home Assistant, push notifications, private-key handling for decrypting past direct messages, and BLE or TCP connections.
+Built-in bots (only externally, see Node-RED bot), MQTT and Home Assistant, push notifications, private-key handling for decrypting past direct messages, and BLE or TCP connections.
 
 # Installation and operation
 
