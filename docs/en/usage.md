@@ -51,6 +51,7 @@ At the bottom is a console for text commands. Some panels need an admin login. *
 ## Map and packet feed
 
 - **Node Map** shows contacts that have a position; you can filter them by when they were last heard. Map tiles need internet access in the browser.
+- The **Repeaters from the web** checkbox above the map adds purple points from the downloaded and imported lists (only those with a position that are not in your contacts) and zooms out to the whole network. Click a point to **Add to contacts**. If the list is empty, download it in **Settings → Radio**.
 - **Discover nodes** on the map (also in Settings) listens for direct neighbors for 8 seconds.
 - **Packet Feed** shows raw packets with statistics. Click a packet to analyze it.
 - **Message Search** looks for the text you type in all messages.

@@ -3047,4 +3047,13 @@ export const cs: Record<string, string> = {
   'Based on Remote-Terminal-for-MeshCore by Jack Kingsman.': 'Vychází z projektu Remote-Terminal-for-MeshCore, autor Jack Kingsman.',
   'Original project': 'Původní projekt',
   'Built for': 'Určeno pro',
+  'Repeaters from the web could not be loaded.': 'Repeatery z webu se nepodařilo načíst.',
+  'From your import': 'Z vašeho importu',
+  'From the web list': 'Ze staženého seznamu',
+  'Add to contacts': 'Přidat do kontaktů',
+  'No list yet: download it in Settings → Radio.': 'Seznam zatím není: stáhněte ho v Nastavení → Rádio.',
+  '1 hour': '1 hodinu',
+  '24 hours': '24 hodin',
+  '3 days': '3 dny',
+  '7 days': '7 dní',
 };

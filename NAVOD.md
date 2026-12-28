@@ -56,6 +56,7 @@ Dole je konzole pro textové příkazy. Část panelů vyžaduje přihlášení 
 ## Mapa a tok paketů
 
 - **Mapa uzlů** ukazuje kontakty s polohou; lze je omezit podle toho, kdy byly naposledy slyšeny. Mapové podklady potřebují internet v prohlížeči.
+- Zaškrtávátko **Repeatery na webu** nad mapou přidá fialové body ze staženého a importovaného seznamu (jen ty, které mají polohu a nejsou ve vašich kontaktech) a oddálí mapu na celou síť. Po kliknutí na bod lze repeater **Přidat do kontaktů**. Když je seznam prázdný, stáhněte ho v **Nastavení → Rádio**.
 - **Vyhledat uzly** na mapě (i v nastavení) hledá přímé sousedy po dobu 8 sekund.
 - **Tok paketů** ukazuje surové pakety se statistikou. Kliknutím otevřete rozbor paketu.
 - **Hledání zpráv** hledá zadaný text ve všech zprávách.

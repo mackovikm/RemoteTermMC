@@ -236,6 +236,12 @@ public sealed partial class WebRepeaters
             .DistinctBy(r => r.public_key).Take(20).ToList();
     }
 
+    /// <summary>Repeatery s polohou pro mapu; importovaný záznam má přednost před staženým.</summary>
+    public List<KnownRepeater> OnMap() =>
+        store.Db.Query("SELECT * FROM web_repeaters WHERE lat <> 0 OR lon <> 0 ORDER BY source").Select(FromRow)
+            .Where(r => Math.Abs(r.lat) <= 90 && Math.Abs(r.lon) <= 180)
+            .DistinctBy(r => r.public_key).ToList();
+
     public KnownRepeater? Get(string key) =>
         store.Db.One("SELECT * FROM web_repeaters WHERE public_key = ? ORDER BY source LIMIT 1", key.ToLowerInvariant())
             is { } row ? FromRow(row) : null;

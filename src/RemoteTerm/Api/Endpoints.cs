@@ -174,6 +174,7 @@ public static partial class Endpoints
     static void MapWebRepeaters(RouteGroupBuilder api, RadioService radio, Store store, Hub hub, WebRepeaters repeaters)
     {
         api.MapGet("/web-repeaters", () => repeaters.Status());
+        api.MapGet("/web-repeaters/map", () => repeaters.OnMap());
         api.MapGet("/web-repeaters/search", (string? q) => repeaters.Search(q ?? ""));
         api.MapPost("/web-repeaters/import", async (HttpContext ctx) =>
         {

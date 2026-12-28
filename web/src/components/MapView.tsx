@@ -26,6 +26,7 @@ import { getRawPacketObservationKey } from '../utils/rawPacketIdentity';
 import { useRawPackets } from '../stores/rawPacketStore';
 import { cn } from '@/lib/utils';
 import { tr } from '../i18n';
+import { useWebRepeaters, WebRepeaterLayer } from './WebRepeaterLayer';
 
 interface MapViewProps {
   contacts: Contact[];
@@ -173,10 +174,10 @@ const MAP_REPEATER_RING = '#f8fafc';
 // Relative presets mirror the marker recency legend so the chips and the dot
 // colors describe the same buckets. `seconds: null` means "no lower bound".
 const MAP_SINCE_PRESETS = [
-  { id: '1h', label: '<1h', windowLabel: '1 hour', seconds: 3600 },
-  { id: '1d', label: '<1d', windowLabel: '24 hours', seconds: 24 * 60 * 60 },
-  { id: '3d', label: '<3d', windowLabel: '3 days', seconds: 3 * 24 * 60 * 60 },
-  { id: '7d', label: '7d', windowLabel: '7 days', seconds: 7 * 24 * 60 * 60 },
+  { id: '1h', label: '<1h', windowLabel: tr('1 hour'), seconds: 3600 },
+  { id: '1d', label: '<1d', windowLabel: tr('24 hours'), seconds: 24 * 60 * 60 },
+  { id: '3d', label: '<3d', windowLabel: tr('3 days'), seconds: 3 * 24 * 60 * 60 },
+  { id: '7d', label: '7d', windowLabel: tr('7 days'), seconds: 7 * 24 * 60 * 60 },
   { id: 'all', label: tr("All"), windowLabel: null, seconds: null },
 ] as const;
 
@@ -581,6 +582,15 @@ export function MapView({
   }, []);
 
   const [showPackets, setShowPackets] = useState(false);
+  const [showWebRepeaters, setShowWebRepeaters] = useState(() => {
+    try {
+      return localStorage.getItem('remoteterm-map-web-repeaters') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const webRepeaters = useWebRepeaters(showWebRepeaters);
+  const fitWebRepeaters = useRef(false);
   const [discoveryMode, setDiscoveryMode] = useState(false);
   const [discoveredKeys, setDiscoveredKeys] = useState<Set<string>>(new Set());
   const [particles, setParticles] = useState<MapParticle[]>([]);
@@ -906,6 +916,8 @@ export function MapView({
       : tr('Showing {count} contact{plural} heard {since}', { count, plural, since: sinceLabel }) +
         (includesFocusedOutsideWindow ? tr(' plus the focused contact') : '');
 
+  const contactKeys = new Set(mappableContacts.map((c) => c.public_key));
+
   return (
     <div className="flex flex-col h-full">
       {/* Info bar: stacks vertically on narrow viewports (info label, legend
@@ -1049,6 +1061,31 @@ export function MapView({
           <label className="flex items-center gap-1.5 cursor-pointer">
             <input
               type="checkbox"
+              checked={showWebRepeaters}
+              onChange={(e) => {
+                setShowWebRepeaters(e.target.checked);
+                fitWebRepeaters.current = e.target.checked;
+                try {
+                  localStorage.setItem('remoteterm-map-web-repeaters', String(e.target.checked));
+                } catch {
+                  // localStorage may be disabled; selection stays in memory only.
+                }
+              }}
+              className="rounded border-border"
+            />
+            <span className="text-[0.6875rem]">
+              {tr('Repeaters from the web')}
+              {webRepeaters && ` (${webRepeaters.length})`}
+            </span>
+          </label>
+          {webRepeaters?.length === 0 && (
+            <span className="text-[0.6875rem] text-muted-foreground">
+              {tr('No list yet: download it in Settings → Radio.')}
+            </span>
+          )}
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
               checked={showPackets}
               onChange={(e) => setShowPackets(e.target.checked)}
               className="rounded border-border"
@@ -1103,6 +1140,13 @@ export function MapView({
           <LayerChangeWatcher onChange={handleLayerChange} />
           <MaxZoomByActiveLayer maxZoom={activeLayer.maxZoom ?? MAP_MAX_ZOOM} />
           <MapBoundsHandler contacts={mappableContacts} focusedContact={focusedContact} />
+
+          {webRepeaters && (
+            <WebRepeaterLayer
+              fit={fitWebRepeaters}
+              repeaters={webRepeaters.filter((r) => !contactKeys.has(r.public_key))}
+            />
+          )}
 
           {/* Faint route lines for active packet paths */}
           {showPackets &&
