@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AtSign,
   BookOpen,
+  RadioTower,
   ScrollText,
   Hash,
   Map,
@@ -63,7 +64,7 @@ interface ToolItem extends Searchable {
   id: string;
   name: string;
   icon: React.ComponentType<{ className?: string }>;
-  type: 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs' | 'events';
+  type: 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs' | 'events' | 'neighborhood';
 }
 
 interface SettingItem extends Searchable {
@@ -103,6 +104,13 @@ const TOOL_ITEMS: ToolItem[] = [
     icon: BookOpen,
     type: 'docs',
     searchText: 'documentation help manual dokumentace',
+  },
+  {
+    id: 'neighborhood',
+    name: 'Neighborhood',
+    icon: RadioTower,
+    type: 'neighborhood',
+    searchText: 'neighborhood discover snr okoli',
   },
   {
     id: 'events',

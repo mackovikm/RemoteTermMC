@@ -549,6 +549,28 @@ public static partial class Endpoints
             }
             return new { counts, mentions, last_message_times = last, first_unread_ids = first, last_read_ats = read };
         });
+        // Počet přijatých zpráv u jmen v postranním panelu: přímé zprávy (u room serveru příspěvky v něm),
+        // u uživatelů navíc zprávy v kanálech (podle jména) a jejich příspěvky v room serverech.
+        api.MapGet("/read-state/message-counts", () =>
+        {
+            var counts = new Dictionary<string, long>();
+            void Add(string sql)
+            {
+                foreach (var row in db.Query(sql))
+                    counts[row.Str("k")] = counts.GetValueOrDefault(row.Str("k")) + row.Long("n");
+            }
+            Add("SELECT conversation_key AS k, COUNT(*) AS n FROM messages WHERE type = 'PRIV' AND outgoing = 0 GROUP BY 1");
+            Add("""
+                SELECT c.public_key AS k, COUNT(*) AS n FROM messages m JOIN contacts c ON c.name = m.sender_name
+                WHERE m.type = 'CHAN' AND m.outgoing = 0 AND c.type NOT IN (2, 3) GROUP BY 1
+                """);
+            Add("""
+                SELECT c.public_key AS k, COUNT(*) AS n FROM messages m
+                JOIN contacts c ON lower(c.public_key) = lower(m.sender_key)
+                WHERE m.type = 'PRIV' AND m.outgoing = 0 AND lower(m.conversation_key) <> lower(c.public_key) GROUP BY 1
+                """);
+            return counts;
+        });
         api.MapPost("/read-state/mark-all-read", () =>
         {
             long now = Store.Now;

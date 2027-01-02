@@ -283,22 +283,24 @@ public sealed partial class RadioService
         while (await replies.Next(deadline - DateTime.UtcNow) is { } f)
         {
             int type = f[4] & 0x0F;
-            if (type is not (2 or 4) || f.Length < 10 + 32) continue;
+            // Companion odpoví jen s upraveným firmwarem
+            if (type is < 1 or > 4 || f.Length < 10 + 32) continue;
             var key = Hex.Lower(f.AsSpan(10, 32));
             double snr = (sbyte)f[1] / 4.0, remote = (sbyte)f[5] / 4.0;
             int rssi = (sbyte)f[2];
             if (!found.TryGetValue(key, out var node))
-                found[key] = node = new Found { public_key = key, node_type = type == 2 ? "repeater" : "sensor" };
+                found[key] = node = new Found { public_key = key, node_type = NodeType(type) };
             node.heard_count++;
             node.local_snr = Math.Max(node.local_snr ?? snr, snr);
             node.local_rssi = Math.Max(node.local_rssi ?? rssi, rssi);
             node.remote_snr = Math.Max(node.remote_snr ?? remote, remote);
+            Heard(key, null, node.node_type, snr, rssi, remote);
         }
         foreach (var node in found.Values)
         {
             if (store.Contact(node.public_key) is { } known) { node.name = known.StrN("name"); continue; }
             store.Db.Execute("INSERT INTO contacts (public_key, type, on_radio, last_seen, first_seen) VALUES (?, ?, 0, ?, ?)",
-                node.public_key, node.node_type == "repeater" ? 2 : 4, Store.Now, Store.Now);
+                node.public_key, node.node_type switch { "companion" => 1, "repeater" => 2, "room" => 3, _ => 4 }, Store.Now, Store.Now);
             hub.Broadcast("contact", Store.ContactJson(store.Contact(node.public_key)!));
         }
         return found.Values.OrderBy(n => n.node_type, StringComparer.Ordinal).ThenByDescending(n => n.local_snr)

@@ -5,7 +5,7 @@ RemoteTerm je webové rozhraní k rádiu MeshCore s firmwarem Companion. Otevře
 ## Obrazovka
 
 - **Horní lišta:** stav rádia (Rádio OK, Rádio odpojeno, Rádio pozastaveno…), jméno a veřejný klíč vašeho uzlu, přepínač jazyka **EN / CZ**, vzhledu a **Nastavení**.
-- **Levý panel:** **Nástroje** (Tok paketů, Mapa uzlů, Vizualizace sítě, Trace, Hledání zpráv, Hledač kanálů), Zmínky, Oblíbené, Kanály, Kontakty a Repeatery. Nahoře je hledání a tlačítko pro přidání kanálu nebo kontaktu.
+- **Levý panel:** **Nástroje** (Tok paketů, Mapa uzlů, Vizualizace sítě, Trace, Okolí, Hledání zpráv, Hledač kanálů), Zmínky, Oblíbené, Kanály, Kontakty a Repeatery. Nahoře je hledání a tlačítko pro přidání kanálu nebo kontaktu.
 - **Hlavní část:** vybraná konverzace nebo nástroj.
 
 ## Zprávy
@@ -45,6 +45,14 @@ Tlačítkem **Přidat kanál nebo kontakt** vytvoříte:
 V hlavičce konverzace lze přidat do oblíbených, ztlumit kanál, nastavit vlastní region nebo konverzaci smazat. Kliknutím na avatar otevřete podrobnosti: klíč, směrování, poslední cesty, vzdálenost, telemetrii a blokování.
 
 **Kanály v rádiu:** když jsou obsazené všechny pozice a posíláte do dalšího kanálu, přepíše se **poslední pozice**. Před prvním použitím si kanály z rádia poznamenejte.
+
+### Počet zpráv u jmen
+
+U kontaktů a room serverů je za jménem v závorce počet přijatých zpráv. U uživatele se sčítají jeho přímé zprávy, zprávy v kanálech a příspěvky v room serverech; u room serveru příspěvky v něm. Odeslané zprávy se nepočítají. Zprávy v kanálech se přiřazují podle jména, takže dva kontakty se stejným jménem dostanou stejný počet těchto zpráv. Kdo píše v kanálu a není v kontaktech, v seznamu není.
+
+Řazení přepnete tlačítkem v záhlaví sekce **Kontakty**, **Room servery** nebo **Oblíbené**; znak `#` znamená podle počtu zpráv.
+
+Zprávy se ukládají do databáze SQLite, ve výchozím stavu `data/meshcore.db`, takže počty zůstávají i po restartu. Smazání kontaktu jeho zprávy z databáze nemaže, po opětovném přidání se počet vrátí.
 
 ## Repeatery
 
@@ -98,6 +106,21 @@ Room server je „nástěnka“ v síti: příspěvky si ukládá a posílá je 
 
 - **Trace** v levém panelu: sestavte smyčku z repeaterů a stiskněte **Odeslat trace**. Výsledek ukáže SNR na každém skoku.
 - U kontaktu lze spustit **Přímý trace** a **Hledání cesty**. Nalezená cesta se uloží do kontaktu.
+
+## Okolí
+
+Položka **Okolí** v levém panelu ukazuje uzly, které rádio slyší přímo, bez repeateru mezi vámi.
+
+| Sloupec | Význam |
+|---|---|
+| SNR tam | jak uzel slyší vás (jen z odpovědi na Discover; čas měření ukáže najetí myší) |
+| SNR zpět | jak slyšíte vy jeho |
+| RSSI | síla jeho signálu u vás |
+| Čas | kdy byl uzel naposledy slyšen |
+
+- **Discover** vyšle dotaz bez přeposílání a 8 sekund poslouchá. Repeater odpoví nejvýš 4× za 2 minuty a s vypnutým přeposíláním vůbec.
+- Companion se standardním firmwarem na dotaz neodpovídá. V tabulce se objeví, když rádio přímo zachytí jeho advert, a to bez údaje **SNR tam**. Companion s firmwarem doplněným o odpověď na discover se ukáže se všemi hodnotami.
+- Seznam se drží v paměti serveru, po jeho restartu začíná prázdný.
 
 ## Mapa a tok paketů
 

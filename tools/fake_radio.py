@@ -87,6 +87,10 @@ def scoped_packet(region, key, text, ts):
     code = 1 if code == 0 else 0xFFFE if code == 0xFFFF else code
     return bytes([0x14]) + struct.pack("<HH", code, 0) + packet[1:]
 
+def direct_advert(key, name, ctype):
+    # advert bez přeposlání (0 skoků); podpis aplikace neověřuje
+    return bytes([0x12, 0]) + key + struct.pack("<I", int(time.time())) + bytes(64) + bytes([0x80 | ctype]) + name.encode()
+
 def log_data(packet):
     send(bytes([0x88, 24, (-70) & 0xFF]) + packet)
 
@@ -108,6 +112,7 @@ def handle(cmd):
         schedule(1.0, lambda: log_data(group_packet(PUBLIC, "Bob: ahoj z éteru @[SimRadio]", int(time.time()))))
         schedule(1.2, lambda: log_data(group_packet(PUBLIC, "Kufstein: pozdrav přes tři repeatery", int(time.time()), bytes([0xAA, 0xBB, 0xCC]))))
         schedule(1.5, incoming_dm)
+        schedule(1.7, lambda: log_data(direct_advert(ALICE, "Alice", 1)))
         schedule(2.0, lambda: log_data(scoped_packet("cz", PUBLIC, "Eva: zpráva s regionem", int(time.time()))))
     elif code == 31:
         name, key = channels.get(cmd[1], ("", bytes(16)))

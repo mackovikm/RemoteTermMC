@@ -394,6 +394,7 @@ public sealed partial class RadioService(RadioOptions options, Store store, Hub 
         int rssi = (sbyte)frame[2];
         var raw = frame[3..];
         if (Packet.Parse(raw) is not { } packet) return;
+        HearAdvert(packet, snr, rssi);
 
         var hash = packet.PayloadHash();
         store.Db.Execute("INSERT OR IGNORE INTO raw_packets (timestamp, data, payload_hash) VALUES (?, ?, ?)", Store.Now, raw, hash);

@@ -21,6 +21,7 @@ import type {
   RadioAdvertMode,
   RadioConfig,
   RadioConfigUpdate,
+  NeighborhoodNode,
   RadioDiscoveryResponse,
   RadioRegionDiscoveryResponse,
   RadioTraceHopRequest,
@@ -131,6 +132,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ target }),
     }),
+  getNeighborhood: () => fetchJson<NeighborhoodNode[]>('/radio/neighborhood'),
   discoverRegions: (publicKeys?: string[]) =>
     fetchJson<RadioRegionDiscoveryResponse>('/radio/discover-regions', {
       method: 'POST',
@@ -351,6 +353,7 @@ export const api = {
     }),
 
   // Read State
+  getMessageCounts: () => fetchJson<Record<string, number>>('/read-state/message-counts'),
   getUnreads: () => fetchJson<UnreadCounts>('/read-state/unreads'),
   markAllRead: () =>
     fetchJson<{ status: string; timestamp: number }>('/read-state/mark-all-read', {

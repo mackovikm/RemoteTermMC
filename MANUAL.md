@@ -51,6 +51,14 @@ From the conversation header you can favorite it, mute a channel, set a regional
 
 **Channels on the radio:** when every slot is taken and you send to another channel, the **last slot** is overwritten. Note down your radio's channels before first use.
 
+### Message counts after names
+
+Contacts and room servers show the number of received messages in brackets after the name. For a user it adds up direct messages, channel messages and posts in room servers; for a room server, the posts in it. Sent messages are not counted. Channel messages are matched by name, so two contacts with the same name get the same number of those. Someone who writes in a channel but is not a contact is not in the list.
+
+Change the order with the button in the **Contacts**, **Room Servers** or **Favorites** header; `#` means by message count.
+
+Messages are stored in an SQLite database, by default `data/meshcore.db`, so the counts survive a restart. Deleting a contact does not delete its messages, so the count returns when you add it again.
+
 ## Repeaters
 
 Click a repeater and log in with its password (15 characters at most) or as a guest. Load panels one by one, or all with **Load All**:
@@ -103,6 +111,21 @@ A room server is a bulletin board on the mesh: it stores posts and pushes them t
 
 - **Trace** in the sidebar: build a loop of repeaters and press **Send trace**. The result shows SNR for every hop.
 - A contact offers **Direct Trace** and **Path Discovery**. A discovered path is saved to the contact.
+
+## Neighborhood
+
+**Neighborhood** in the sidebar shows the nodes your radio hears directly, without any repeater in between.
+
+| Column | Meaning |
+|---|---|
+| SNR there | how the node hears you (only from a Discover reply; hover to see when it was measured) |
+| SNR back | how you hear the node |
+| RSSI | strength of its signal at your radio |
+| Heard at | when the node was last heard |
+
+- **Discover** sends a request that is not repeated and listens for 8 seconds. A repeater answers at most 4 times in 2 minutes and not at all with repeating off.
+- A companion with standard firmware does not answer. It appears when your radio hears its advert directly, without **SNR there**. A companion whose firmware has been extended to answer discovery shows all values.
+- The list is kept in the server's memory and starts empty after a restart.
 
 ## Map and packet feed
 

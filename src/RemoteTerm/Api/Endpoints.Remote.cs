@@ -26,9 +26,16 @@ public static partial class Endpoints
         api.MapPost("/radio/discover", async (JsonElement body) =>
         {
             var target = body.Required("target");
-            int filter = target switch { "repeaters" => 1 << 2, "sensors" => 1 << 4, "all" => (1 << 2) | (1 << 4), _ => throw Bad("Neplatný cíl hledání") };
+            int filter = target switch
+            {
+                "repeaters" => 1 << 2, "sensors" => 1 << 4, "all" => (1 << 2) | (1 << 4),
+                "neighborhood" => (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4),
+                _ => throw Bad("Neplatný cíl hledání")
+            };
             return new { target, duration_seconds = RadioService.DiscoverySeconds, results = await radio.DiscoverNodes(filter) };
         });
+
+        api.MapGet("/radio/neighborhood", () => radio.Neighborhood());
 
         api.MapPost("/radio/discover-regions", async (JsonElement body) =>
         {

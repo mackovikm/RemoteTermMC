@@ -14,6 +14,7 @@ const SUPPORTED_TYPES: Conversation['type'][] = [
   'trace',
   'docs',
   'events',
+  'neighborhood',
 ];
 
 function isSupportedType(value: unknown): value is Conversation['type'] {
@@ -102,6 +103,10 @@ export function captureLastViewedConversationFromHash(): void {
   }
   if (hashConversation.type === 'visualizer') {
     saveLastViewedConversation({ type: 'visualizer', id: 'visualizer', name: 'Mesh Visualizer' });
+    return;
+  }
+  if (hashConversation.type === 'neighborhood') {
+    saveLastViewedConversation({ type: 'neighborhood', id: 'neighborhood', name: 'Neighborhood' });
     return;
   }
   if (hashConversation.type === 'events') {

@@ -3,6 +3,7 @@ import {
   AtSign,
   Bell,
   BookOpen,
+  RadioTower,
   ScrollText,
   BellOff,
   Cable,
@@ -51,6 +52,7 @@ import {
 import { useDistanceUnit } from '../contexts/DistanceUnitContext';
 import { api } from '../api';
 import { ContactAvatar } from './ContactAvatar';
+import { useMessageCounts } from '../hooks/useMessageCounts';
 import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { ListSkeleton } from './LoadingSkeletons';
@@ -80,6 +82,9 @@ function nextSortOrder(section: SidebarSortableSection, current: SortOrder): Sor
     const idx = FAVORITES_SORT_CYCLE.indexOf(current);
     return FAVORITES_SORT_CYCLE[(idx + 1) % FAVORITES_SORT_CYCLE.length];
   }
+  if (section === 'contacts' || section === 'rooms') {
+    return current === 'recent' ? 'alpha' : current === 'alpha' ? 'count' : 'recent';
+  }
   return current === 'alpha' ? 'recent' : 'alpha';
 }
 
@@ -88,6 +93,8 @@ function sortOrderLabel(order: SortOrder): string {
   switch (order) {
     case 'alpha':
       return 'A-Z';
+    case 'count':
+      return '#';
     case 'type-recent':
       return 'Type ⏱';
     case 'type-alpha':
@@ -102,14 +109,16 @@ function sortOrderLabel(order: SortOrder): string {
 function sortOrderDescription(order: SortOrder): string {
   switch (order) {
     case 'alpha':
-      return 'alphabetically';
+      return tr('alphabetically');
+    case 'count':
+      return tr('by message count');
     case 'type-recent':
-      return 'by type, then recent';
+      return tr('by type, then recent');
     case 'type-alpha':
-      return 'by type, then alphabetically';
+      return tr('by type, then alphabetically');
     case 'recent':
     default:
-      return 'by recent';
+      return tr('by recent');
   }
 }
 
@@ -288,6 +297,8 @@ export const Sidebar = memo(function Sidebar({
     return contact.last_seen || contact.last_advert || 0;
   }, []);
 
+  const messageCounts = useMessageCounts(lastMessageTimes);
+
   const getContactRecentTime = useCallback(
     (contact: Contact): number => {
       if (contact.type === CONTACT_TYPE_REPEATER) {
@@ -352,10 +363,15 @@ export const Sidebar = memo(function Sidebar({
         // Unread DM contacts always float to the top
         const unreadA = unreadCounts[getStateKey('contact', a.public_key)] || 0;
         const unreadB = unreadCounts[getStateKey('contact', b.public_key)] || 0;
-        if (unreadA > 0 && unreadB === 0) return -1;
-        if (unreadA === 0 && unreadB > 0) return 1;
+        if (order !== 'count') {
+          if (unreadA > 0 && unreadB === 0) return -1;
+          if (unreadA === 0 && unreadB > 0) return 1;
+        }
 
-        if (order === 'recent') {
+        if (order === 'count') {
+          const diff = (messageCounts[b.public_key] || 0) - (messageCounts[a.public_key] || 0);
+          if (diff !== 0) return diff;
+        } else if (order === 'recent') {
           const timeA = getContactRecentTime(a);
           const timeB = getContactRecentTime(b);
           if (timeA && timeB) return timeB - timeA;
@@ -364,7 +380,7 @@ export const Sidebar = memo(function Sidebar({
         }
         return (a.name || a.public_key).localeCompare(b.name || b.public_key);
       }),
-    [getContactRecentTime, unreadCounts]
+    [getContactRecentTime, unreadCounts, messageCounts]
   );
 
   const sortRepeatersByOrder = useCallback(
@@ -404,6 +420,12 @@ export const Sidebar = memo(function Sidebar({
           if (rankDiff !== 0) return rankDiff;
         }
 
+        if (order === 'count') {
+          const countA = a.type === 'contact' ? messageCounts[a.contact.public_key] || 0 : 0;
+          const countB = b.type === 'contact' ? messageCounts[b.contact.public_key] || 0 : 0;
+          if (countA !== countB) return countB - countA;
+        }
+
         if (byRecent) {
           const timeA =
             a.type === 'channel'
@@ -421,7 +443,7 @@ export const Sidebar = memo(function Sidebar({
         return getFavoriteItemName(a).localeCompare(getFavoriteItemName(b));
       });
     },
-    [getContactRecentTime, getFavoriteItemName, getLastMessageTime]
+    [getContactRecentTime, getFavoriteItemName, getLastMessageTime, messageCounts]
   );
 
   // Split non-repeater contacts and repeater contacts into separate sorted lists
@@ -755,7 +777,19 @@ export const Sidebar = memo(function Sidebar({
             contactType={row.contact.type}
           />
         )}
-        <span className="name flex-1 truncate text-[0.8125rem]">{row.name}</span>
+        <span className="flex min-w-0 flex-1 items-baseline gap-1 text-[0.8125rem]">
+          <span className="name truncate">{row.name}</span>
+          {row.type === 'contact' &&
+            row.contact?.type !== CONTACT_TYPE_REPEATER &&
+            messageCounts[row.id] > 0 && (
+              <span
+                className="shrink-0 text-[0.6875rem] tabular-nums text-muted-foreground"
+                title={tr('Messages received: {n}', { n: messageCounts[row.id] })}
+              >
+                ({messageCounts[row.id]})
+              </span>
+            )}
+        </span>
         {row.type === 'contact' && renderRepeaterTelemetry(row.id)}
         <span className="ml-auto flex items-center gap-1">
           {row.muted ? (
@@ -893,6 +927,18 @@ export const Sidebar = memo(function Sidebar({
               type: 'trace',
               id: 'trace',
               name: 'Trace',
+            }),
+        }),
+        renderSidebarActionRow({
+          key: 'tool-neighborhood',
+          active: isActive('neighborhood', 'neighborhood'),
+          icon: <RadioTower className="h-4 w-4" />,
+          label: tr("Neighborhood"),
+          onClick: () =>
+            handleSelectConversation({
+              type: 'neighborhood',
+              id: 'neighborhood',
+              name: 'Neighborhood',
             }),
         }),
         renderSidebarActionRow({

@@ -27,6 +27,7 @@ import {
 import { tr } from '../i18n';
 
 import { EventLogView } from './EventLogView';
+import { NeighborhoodView } from './NeighborhoodView';
 const DocsView = lazy(() => import('./DocsView').then((m) => ({ default: m.DocsView })));
 
 const RepeaterDashboard = lazy(() =>
@@ -290,6 +291,10 @@ export function ConversationPane({
 
   if (activeConversation.type === 'mentions') {
     return <MentionsView contacts={contacts} channels={channels} {...mentionsViewProps} />;
+  }
+
+  if (activeConversation.type === 'neighborhood') {
+    return <NeighborhoodView />;
   }
 
   if (activeConversation.type === 'events') {

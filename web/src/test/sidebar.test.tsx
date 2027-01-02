@@ -1,3 +1,4 @@
+import { api } from '../api';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -855,7 +856,11 @@ describe('Sidebar section summaries', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Sort Favorites alphabetically' }));
     expect(getFavoritesOrder()).toEqual(['Alpha', 'Bravo', 'Yankee', 'Zulu']);
 
-    // alpha -> type-recent: group by type (channel, clients, repeater); within the
+    // alpha -> count: no messages counted here, so ties fall back to the name.
+    fireEvent.click(screen.getByRole('button', { name: 'Sort Favorites by message count' }));
+    expect(getFavoritesOrder()).toEqual(['Alpha', 'Bravo', 'Yankee', 'Zulu']);
+
+    // count -> type-recent: group by type (channel, clients, repeater); within the
     // client group, more-recent Bravo precedes Alpha.
     fireEvent.click(screen.getByRole('button', { name: 'Sort Favorites by type, then recent' }));
     expect(getFavoritesOrder()).toEqual(['Zulu', 'Bravo', 'Alpha', 'Yankee']);
@@ -902,10 +907,47 @@ describe('Sidebar section summaries', () => {
       .filter((text): text is string => Boolean(text));
 
     expect(favoriteRows).toEqual(['Amy', 'Zed']);
-    // Favorites now cycles recent -> alpha -> type-recent -> type-alpha, so the
-    // next order after the seeded 'alpha' is the type-grouped recency sort.
+    // Favorites cycles recent -> alpha -> count -> type-recent -> type-alpha, so the
+    // next order after the seeded 'alpha' is the sort by message count.
     expect(
-      screen.getByRole('button', { name: 'Sort Favorites by type, then recent' })
+      screen.getByRole('button', { name: 'Sort Favorites by message count' })
     ).toBeInTheDocument();
+  });
+
+  it('shows message counts after contact names and sorts contacts by them', async () => {
+    const zed = makeContact('11'.repeat(32), 'Zed', 1);
+    const amy = makeContact('22'.repeat(32), 'Amy', 1);
+    const bob = makeContact('33'.repeat(32), 'Bob', 1);
+    vi.spyOn(api, 'getMessageCounts').mockResolvedValue({
+      [zed.public_key]: 7,
+      [bob.public_key]: 2,
+    });
+
+    render(
+      <Sidebar
+        contacts={[zed, amy, bob]}
+        channels={[]}
+        activeConversation={null}
+        onSelectConversation={vi.fn()}
+        onNewMessage={vi.fn()}
+        lastMessageTimes={{}}
+        unreadCounts={{}}
+        mentions={{}}
+        showCracker={false}
+        crackerRunning={false}
+        onToggleCracker={vi.fn()}
+        onMarkAllRead={vi.fn()}
+      />
+    );
+
+    expect(await screen.findByText('(7)')).toBeInTheDocument();
+    expect(screen.queryByText('(0)')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Sort Contacts alphabetically' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sort Contacts by message count' }));
+    expect(screen.getAllByText(/^(Amy|Bob|Zed)$/).map((node) => node.textContent)).toEqual([
+      'Zed',
+      'Bob',
+      'Amy',
+    ]);
   });
 });

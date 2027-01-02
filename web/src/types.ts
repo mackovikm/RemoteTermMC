@@ -36,16 +36,29 @@ export interface RadioConfigUpdate {
   telemetry_mode_env?: number;
 }
 
-export type RadioDiscoveryTarget = 'repeaters' | 'sensors' | 'all';
+export type RadioDiscoveryTarget = 'repeaters' | 'sensors' | 'all' | 'neighborhood';
 
 export interface RadioDiscoveryResult {
   public_key: string;
   name: string | null;
-  node_type: 'repeater' | 'sensor';
+  node_type: 'companion' | 'repeater' | 'room' | 'sensor';
   heard_count: number;
   local_snr: number | null;
   local_rssi: number | null;
   remote_snr: number | null;
+}
+
+export interface NeighborhoodNode {
+  public_key: string;
+  name: string | null;
+  node_type: 'companion' | 'repeater' | 'room' | 'sensor' | 'unknown';
+  /** How the node hears us; known only from a discovery reply. */
+  snr_there: number | null;
+  snr_there_at: number | null;
+  /** How we hear the node. */
+  snr_back: number | null;
+  rssi: number | null;
+  heard_at: number;
 }
 
 export interface RadioDiscoveryResponse {
@@ -348,7 +361,7 @@ export interface ResendChannelMessageResponse {
 }
 
 type ConversationType =
-  'contact' | 'channel' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs' | 'events';
+  'contact' | 'channel' | 'raw' | 'map' | 'visualizer' | 'search' | 'mentions' | 'trace' | 'docs' | 'events' | 'neighborhood';
 
 export interface Conversation {
   type: ConversationType;

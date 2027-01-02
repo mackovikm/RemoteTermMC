@@ -287,7 +287,7 @@ interface UseConversationMessagesResult {
 function isMessageConversation(conversation: Conversation | null): conversation is Conversation {
   return (
     !!conversation &&
-    !['raw', 'map', 'visualizer', 'search', 'mentions', 'trace', 'docs', 'events'].includes(conversation.type)
+    !['raw', 'map', 'visualizer', 'search', 'mentions', 'trace', 'docs', 'events', 'neighborhood'].includes(conversation.type)
   );
 }
 
