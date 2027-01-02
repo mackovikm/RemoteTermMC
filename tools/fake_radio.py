@@ -60,7 +60,7 @@ def binary_answer(kind, data):
         page = all_[offset:offset + 2]
         return struct.pack("<hh", len(all_), len(page)) + b"".join(k + struct.pack("<ib", a, v) for k, a, v in page)
     if kind == 7:
-        return b"v1.19.0\nKopec\nMarek, Praha"
+        return b"v1.19.0\nKopec\nJan, Brno"
     return b""
 
 CLI = {"get name": "Kopec", "get lat": "50.1", "get lon": "14.5", "clock": "12:00 - 28/12/2026 UTC", "ver": "v1.19.0",
